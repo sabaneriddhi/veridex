@@ -1,18 +1,18 @@
 import { homeKey } from "./match";
 import { normalizeCity, placeKey } from "./normalize";
-import { MAP, project, type XY } from "./projection";
 import { measureQuality } from "./quality";
 import { scoreHome, type PropertyScore } from "./score";
-import { trustedHomes, type OtherRecord, type QuestionField, type TrustedHome } from "./trust";
+import { trustedHomes, type OtherRecord, type QuestionField, type TrustedFieldName, type TrustedHome } from "./trust";
 import type { PreviewRecord } from "./types";
 
 export type Band = PropertyScore["band"];
 /** Official centers of ZIP areas and cities. */
 export type Places = { zip: (zip: string) => LatLon | null; city: (city: string, state: string) => LatLon | null };
 export type LatLon = { latitude: number; longitude: number };
+export type XY = { x: number; y: number };
 
 /** One place on the map. Every home in it shares the same point, because nothing more exact is known. */
-export type Spot = XY & { key: string; kind: "zip" | "city"; name: string };
+export type Spot = XY & LatLon & { key: string; kind: "zip" | "city"; name: string };
 export type MapHome = {
   id: number;
   /** Null when the reader may not see it. */
@@ -20,6 +20,8 @@ export type MapHome = {
   place: string;
   score: number;
   band: Band;
+  /** Null when the reader may not see them. A value is null while it is unknown or undecided. */
+  facts: { price: number | null; beds: number | null; baths: number | null; sqft: number | null } | null;
   issues: { field: QuestionField; /** Null when the reader may not see it. */ reason: string | null }[];
   spot: string;
   /** The import to open for this home, or null when the reader may not see it. */
@@ -63,12 +65,21 @@ export function mapHomes(imports: Source[], places: Places, showPrivate: boolean
         id: id++, score, band, spot: spot.key, place: home.place || "City not known",
         address: showPrivate ? home.address : null,
         importId: showPrivate ? importId : null,
+        facts: showPrivate ? factsOf(home) : null,
         // A reason can quote another home's address.
         issues: home.open.map((q) => ({ field: q.field, reason: showPrivate ? q.reasons.join(" ") : null })),
       });
     }
   }
   return { homes, spots: [...spots.values()], unplaced: [...unplaced].map(([reason, n]) => ({ reason, homes: n })) };
+}
+
+function factsOf(home: TrustedHome): MapHome["facts"] {
+  const number = (field: TrustedFieldName) => {
+    const value = home.fields.find((f) => f.field === field)?.value;
+    return typeof value === "number" ? value : null;
+  };
+  return { price: number("list_price"), beds: number("beds"), baths: number("baths"), sqft: number("sqft") };
 }
 
 /** The center of the home's ZIP if that is trusted, or else of its city. Otherwise, why it has no place. */
@@ -85,46 +96,29 @@ function spotOf(home: TrustedHome, places: Places): Spot | string {
   return onMap(inCity, { key: `${state}|${placeKey(normalizeCity(city))}`, kind: "city", name: home.place });
 }
 
-function onMap({ latitude, longitude }: LatLon, spot: Omit<Spot, "x" | "y">): Spot | string {
-  const at = project(latitude, longitude);
-  return at ? { ...spot, ...at } : "The map does not cover this territory.";
+function onMap(center: LatLon, spot: Pick<Spot, "key" | "kind" | "name">): Spot {
+  // Alaska's last islands are past the date line. Counting on keeps them beside the rest of it.
+  const at = { latitude: center.latitude, longitude: center.longitude > 170 ? center.longitude - 360 : center.longitude };
+  return { ...spot, ...at, ...mercator(at) };
 }
 
-/** What part of the map is shown: its center, and how many pixels one map unit takes. */
-export type View = XY & { scale: number };
-export type Size = { width: number; height: number };
-const MOST_PIXELS = 400;
-
-export function limit(view: View, size: Size): View {
-  const whole = Math.min(size.width / MAP.width, size.height / MAP.height);
-  const within = (value: number, max: number) => Math.min(max, Math.max(0, value));
-  return { x: within(view.x, MAP.width), y: within(view.y, MAP.height), scale: Math.min(MOST_PIXELS, Math.max(whole, view.scale)) };
+/** Web Mercator, in the units map libraries use: the world is 512 wide at zoom 0, and doubles with each step. */
+export function mercator({ latitude, longitude }: LatLon): XY {
+  const sin = Math.sin((latitude * Math.PI) / 180);
+  return { x: ((longitude + 180) / 360) * 512, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * 512 };
 }
 
-/** A view that shows all the points, without zooming in so far that no border is left to recognize. */
-export function fit(points: XY[], size: Size, closest = 12): View {
-  const everything = limit({ x: MAP.width / 2, y: MAP.height / 2, scale: 0 }, size);
-  if (points.length === 0) return everything;
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const margin = 48;
-  const scale = Math.min((size.width - 2 * margin) / Math.max(right - left, 0.01), (size.height - 2 * margin) / Math.max(bottom - top, 0.01), closest);
-  // Nearly the whole country looks better whole than with one coast cut off.
-  if (scale < everything.scale * 1.25) return everything;
-  return limit({ x: (left + right) / 2, y: (top + bottom) / 2, scale }, size);
-}
-
-/** Zooms while keeping the point under the finger or pointer where it is. `at` is in pixels from the top left. */
-export function zoomAt(view: View, size: Size, at: XY, factor: number): View {
-  const { scale } = limit({ ...view, scale: view.scale * factor }, size);
-  const dx = at.x - size.width / 2, dy = at.y - size.height / 2;
-  return limit({ x: view.x + dx / view.scale - dx / scale, y: view.y + dy / view.scale - dy / scale, scale }, size);
+/** West, south, east and north edges around some places. */
+export function boundsOf(spots: LatLon[]): [number, number, number, number] {
+  const lon = spots.map((s) => s.longitude), lat = spots.map((s) => s.latitude);
+  return [Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat)];
 }
 
 export type Marker = { at: Spot; spots: Spot[]; homes: MapHome[]; bands: Record<Band, number> };
 
-/** Joins places too close to tell apart. A marker sits on its busiest place, never at an average point. */
-export function markersAt(spots: Spot[], homes: MapHome[], scale: number, apart = 48): Marker[] {
+/** Joins places too close to tell apart at this zoom. A marker sits on its busiest place, never at an average point. */
+export function markersAt(spots: Spot[], homes: MapHome[], zoom: number, apart = 60): Marker[] {
+  const scale = 2 ** zoom;
   const at = new Map<string, MapHome[]>();
   for (const home of homes) at.set(home.spot, [...(at.get(home.spot) ?? []), home]);
   const markers: Marker[] = [];

@@ -26,36 +26,56 @@ export default async function MapPage({ searchParams }: PageProps<"/map">) {
   // Whoever has an import's link can already read it. The map of everything is public, so it names no homes until unlocked.
   const showPrivate = single !== null || accessOf({ headers: await headers() }) === "unlocked";
   const map = mapHomes(imports.map((i) => ({ id: i.id, records: i.preview.records, others: i.others })), places, showPrivate);
+  const figures: [string, number][] = [
+    ["Homes", map.homes.length],
+    ["Average score", Math.round(map.homes.reduce((n, h) => n + h.score, 0) / Math.max(1, map.homes.length))],
+    ["Unresolved issues", map.homes.reduce((n, h) => n + h.issues.length, 0)],
+  ];
   const left = map.unplaced.reduce((n, u) => n + u.homes, 0);
 
   return (
     <div>
-      {single && <Link href={`/imports/${single.id}`} className="-mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-4">Back to the import</Link>}
-      <h1 className="text-2xl font-semibold tracking-tight">{single ? `Map of ${single.filename}` : "Property map"}</h1>
+      {single && <Link href={`/imports/${single.id}`} className="link -mt-3 inline-flex min-h-11 items-center text-sm">Back to the import</Link>}
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <div className="max-w-2xl min-w-0">
+          <h1 className="page-title wrap-anywhere">{single ? `Map of ${single.filename}` : "Property map"}</h1>
+          {map.homes.length > 0 && (
+            <p className="mt-2 text-muted">
+              Homes colored by trust score. Each marker is the center of a ZIP or a city, not a home&apos;s exact position.
+              {leftOut > 0 && ` Only the newest imports are included, and ${leftOut} older ${leftOut === 1 ? "one is" : "ones are"} not.`}
+            </p>
+          )}
+        </div>
+        {!single?.rolledBack && map.homes.length > 0 && (
+          <dl className="flex gap-6 sm:gap-10">
+            {figures.map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse justify-end">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className="text-3xl font-semibold tracking-tight whitespace-nowrap">{value.toLocaleString("en-US")}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
       {single?.rolledBack ? (
         <p className="mt-3 text-muted">This import was rolled back, so its homes are not on the map.</p>
       ) : imports.length === 0 ? (
         <p className="mt-3 max-w-2xl leading-relaxed text-muted">
-          No files have been saved yet, so there are no homes to show. <Link href="/" className="tap-inline font-medium text-accent underline underline-offset-4">Check a file</Link> and save it to see its homes here.
+          No files have been saved yet, so there are no homes to show. <Link href="/" className="link tap-inline">Check a file</Link> and save it to see its homes here.
         </p>
       ) : (
         <>
-          <p className="mt-1 max-w-2xl leading-relaxed text-muted">
-            Saved homes, colored by trust score. Each marker is the center of a ZIP or a city, not a home&apos;s exact position.
-            {leftOut > 0 && ` Only the newest imports are included, and ${leftOut} older ${leftOut === 1 ? "one is" : "ones are"} not.`}
-          </p>
-          {!showPrivate && <QualityAccess purpose="see addresses and the reasons behind each issue" />}
           {map.homes.length > 0 && <PropertyMap homes={map.homes} spots={map.spots} />}
           {left > 0 && (
-            <section className="mt-8 text-sm">
+            <section className="mt-10 text-sm">
               <h2 className="font-semibold">{left.toLocaleString("en-US")} {left === 1 ? "home is" : "homes are"} not on the map</h2>
               <ul className="mt-1 text-muted">
                 {map.unplaced.map((u) => <li key={u.reason}>{u.homes.toLocaleString("en-US")}: {u.reason}</li>)}
               </ul>
             </section>
           )}
-          {showPrivate && !single && <QualityAccess purpose="see addresses and the reasons behind each issue" />}
-          <p className="mt-8 text-sm text-muted">Positions and state borders are from the US Census Bureau. Alaska, Hawaii and Puerto Rico are moved, and Alaska is drawn smaller.</p>
+          {!single && <QualityAccess purpose="see addresses and the reasons behind each issue" />}
+          <p className="mt-8 text-sm text-muted">ZIP and city positions are from the US Census Bureau.</p>
         </>
       )}
     </div>

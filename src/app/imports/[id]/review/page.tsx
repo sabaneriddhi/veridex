@@ -21,8 +21,8 @@ export default async function ReviewPage({ params }: PageProps<"/imports/[id]/re
   const homes = rolledBack ? [] : trustedHomes(data.saved.preview.records, data.saved.others);
   return (
     <div>
-      <Link href={`/imports/${id}`} className="-mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-4">Back to the import</Link>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words">Review {data.saved.filename}</h1>
+      <Link href={`/imports/${id}`} className="link -mt-3 inline-flex min-h-11 items-center text-sm">Back to the import</Link>
+      <h1 className="page-title mt-1 wrap-anywhere">Review {data.saved.filename}</h1>
       {rolledBack ? (
         <>
           <p className="mt-3 text-muted">This import was rolled back, so there is nothing left to decide.</p>

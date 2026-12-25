@@ -8,7 +8,7 @@ export function QualityAccess({ purpose = "see file names and open them" }: { pu
   const router = useRouter();
   const [access, setAccess] = useAccess();
   return (
-    <div className="mt-6 max-w-2xl rounded-lg border border-line bg-panel px-4 py-4">
+    <div className="card mt-6 max-w-2xl px-5 py-5">
       <AccessPanel access={access} purpose={purpose} onChange={(next) => { setAccess(next); router.refresh(); }} />
     </div>
   );

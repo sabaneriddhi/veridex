@@ -72,7 +72,7 @@ describe.skipIf(!server)("quality across saved imports", () => {
 
     const lockedMap = await mapPage();
     expect(lockedMap).toContain("ZIP 33602");
-    expect(lockedMap).toContain("3 homes"); // One is in both files.
+    expect(lockedMap).toContain("Tampa, FL (3)"); // One of the homes is in both files.
     for (const secret of ["Oak St", "secret-a", a, b, "Ana"]) expect(lockedMap).not.toContain(secret);
     // Whoever has an import's link can already read its addresses.
     const own = await mapPage({ import: a });

@@ -34,19 +34,19 @@ export function SaveImport({ name, file }: { name: string; file: Blob }) {
   }
 
   const panel = <AccessPanel access={access} onChange={setAccess} purpose="save this file" />;
-  if (access !== "unlocked") return <div className="mt-6 rounded-lg border border-line bg-panel px-4 py-4">{panel}</div>;
+  if (access !== "unlocked") return <div className="card mt-8 px-5 py-5">{panel}</div>;
   return (
-    <div className="mt-6 rounded-lg border border-line bg-panel px-4 py-4">
+    <div className="card mt-8 px-5 py-5">
       <form onSubmit={save}>
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1 basis-56 text-sm font-medium">
             Your name
             <input
               name="importedBy" required maxLength={80} autoComplete="name"
-              className="mt-1 block w-full rounded-md border border-muted bg-background px-3 py-2 text-base font-normal"
+              className="field mt-1.5"
             />
           </label>
-          <button type="submit" disabled={saving} className="rounded-md bg-accent px-5 py-2.5 font-medium text-on-accent disabled:opacity-50">
+          <button type="submit" disabled={saving} className="btn btn-gold">
             {saving ? "Saving…" : "Save import"}
           </button>
         </div>
@@ -56,7 +56,7 @@ export function SaveImport({ name, file }: { name: string; file: Blob }) {
         {state.step === "ready" && state.error && (
           <p role="alert" className="mt-3 text-sm text-bad">
             {state.error}{" "}
-            {state.existing && <Link href={`/imports/${state.existing}`} className="tap-inline font-medium underline underline-offset-4">Open the saved import</Link>}
+            {state.existing && <Link href={`/imports/${state.existing}`} className="link tap-inline">Open the saved import</Link>}
           </p>
         )}
       </form>

@@ -6,8 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { PropertyMap } from "@/components/property-map";
 import { loadPlaces } from "@/server/places";
 import { analyzeCsv } from "./analyze";
-import { fit, limit, mapHomes, markersAt, zoomAt, type MapHome, type Places, type Spot } from "./map";
-import { MAP, project } from "./projection";
+import { boundsOf, mapHomes, markersAt, mercator, type MapHome, type Places, type Spot } from "./map";
 
 let places: Places;
 beforeAll(async () => {
@@ -23,8 +22,8 @@ describe("where a home is placed", () => {
   it("uses the official center of its ZIP", () => {
     const { homes, spots } = map(home("Atlanta,GA,30354"));
     expect(places.zip("30354")).toEqual({ latitude: 33.6604, longitude: -84.3865 });
-    expect(spots).toEqual([{ key: "30354", kind: "zip", name: "ZIP 30354", ...project(33.6604, -84.3865) }]);
-    expect(homes).toMatchObject([{ address: "10 Oak St", place: "Atlanta, GA", spot: "30354", issues: [] }]);
+    expect(spots).toEqual([{ key: "30354", kind: "zip", name: "ZIP 30354", latitude: 33.6604, longitude: -84.3865, ...mercator({ latitude: 33.6604, longitude: -84.3865 }) }]);
+    expect(homes).toMatchObject([{ address: "10 Oak St", place: "Atlanta, GA", spot: "30354", issues: [], facts: { price: 250000, beds: 3, baths: 2, sqft: 1500 } }]);
   });
 
   it.each([["a PO box ZIP", "30353"], ["a missing ZIP", ""], ["an incomplete ZIP", "3035"], ["a ZIP from another state", "75236"]])("uses the city's center for %s", (_, zip) => {
@@ -35,6 +34,10 @@ describe("where a home is placed", () => {
     const { spots, homes } = map(home("Atlanta,GA,30354"), home("Atlanta,GA,30346"));
     expect(spots).toMatchObject([{ kind: "city" }]);
     expect(homes[0].issues).toEqual([{ field: "zip", reason: expect.stringContaining("disagree on ZIP") }]);
+  });
+
+  it("shows no price while records disagree on it", () => {
+    expect(map(home("Atlanta,GA,30354"), home("Atlanta,GA,30354", "10 Oak St", 260000)).homes[0].facts).toMatchObject({ price: null, beds: 3 });
   });
 
   it("leaves a home off the map, with a reason, when neither is known", () => {
@@ -55,12 +58,12 @@ describe("homes in several imports", () => {
 });
 
 describe("what a locked reader is sent", () => {
-  it("has scores and the kind of issue, but no address, reason or link", () => {
+  it("has scores and the kind of issue, but no address, price, reason or link", () => {
     const records = read(home("Atlanta,GA,30354"), "10 Oak Ave,Atlanta,GA,30354,250000,3,,1500,County");
     const sent = mapHomes([{ id: "secret-id", records }], places, false);
     expect(sent.homes).toHaveLength(2);
     expect(sent.homes.some((h) => h.issues.length > 0 && h.score > 0)).toBe(true);
-    expect(JSON.stringify(sent)).not.toMatch(/Oak|secret-id/);
+    expect(JSON.stringify(sent)).not.toMatch(/Oak|secret-id|250000/);
   });
 });
 
@@ -75,19 +78,33 @@ describe("the challenge file", () => {
     for (const h of homes) {
       const [city, state] = h.place.split(", ");
       const center = places.city(city, state)!;
-      const middle = project(center.latitude, center.longitude)!;
       const spot = at.get(h.spot)!;
-      expect(Math.hypot(spot.x - middle.x, spot.y - middle.y), h.place).toBeLessThan(10); // About 30 miles.
+      expect(Math.hypot(spot.latitude - center.latitude, spot.longitude - center.longitude), h.place).toBeLessThan(0.4); // About 25 miles.
     }
   });
 
-  it("is shown as markers that name their homes and scores", () => {
+  it("puts every home in exactly one marker, however far in the map is", () => {
+    const { homes, spots } = mapHomes([{ id: "a", records }], places, true);
+    for (const zoom of [1.5, 4, 8, 14]) {
+      const ids = markersAt(spots, homes, zoom).flatMap((m) => m.homes.map((h) => h.id));
+      expect(ids).toHaveLength(120);
+      expect(new Set(ids).size).toBe(120);
+    }
+    expect(markersAt(spots, homes, 14).length).toBe(spots.length);
+  });
+
+  it("is compared by city on the page, even before the map has loaded", () => {
     const { homes, spots } = mapHomes([{ id: "a", records }], places, true);
     const html = renderToStaticMarkup(createElement(PropertyMap, { homes, spots }));
-    const counts = [...html.matchAll(/aria-label="[^"]*?: (\d+) homes?, [^"]*trust"/g)].map((m) => Number(m[1]));
-    expect(counts.length).toBeGreaterThan(4);
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(120);
-    for (const label of ["High", "Fair", "Low"]) expect(html).toContain(label);
+    for (const text of ["Loading the map", "Atlanta, GA (26)", "Houston, TX", "Average score", "Unresolved only"]) expect(html).toContain(text);
+  });
+});
+
+describe("the basemap", () => {
+  it("needs no key, and asks only one free service for tiles, fonts and icons", () => {
+    const hosts = [...readFileSync("src/components/map-style.json", "utf8").matchAll(/https?:\/\/[^"]+/g)].map((m) => new URL(m[0]));
+    expect(hosts.length).toBeGreaterThan(0);
+    for (const url of hosts) expect([url.protocol, url.host, url.search]).toEqual(["https:", "tiles.openfreemap.org", ""]);
   });
 });
 
@@ -109,69 +126,40 @@ describe("official positions", () => {
   });
 });
 
-describe("the projection", () => {
-  it("keeps directions, and puts every ZIP it covers inside the frame", () => {
-    const seattle = project(47.6, -122.3)!, miami = project(25.8, -80.2)!, boston = project(42.4, -71.1)!;
-    expect(seattle.x).toBeLessThan(miami.x);
-    expect(seattle.y).toBeLessThan(miami.y);
-    expect(boston.x).toBeGreaterThan(miami.x);
-    let left = 0;
-    for (const line of readFileSync("data/geo/zips.csv", "utf8").trim().split("\n").slice(1)) {
-      const [, latitude, longitude] = line.split(",").map(Number);
-      const at = project(latitude, longitude);
-      if (!at) left++;
-      else if (at.x < 0 || at.y < 0 || at.x > MAP.width || at.y > MAP.height) throw new Error(`Outside the frame: ${line}`);
-    }
-    expect(left).toBeLessThan(40); // Small territories.
-    expect(project(13.45, 144.78)).toBeNull(); // Guam.
+describe("the map's coordinates", () => {
+  it("match the Web Mercator standard", () => {
+    expect(mercator({ latitude: 0, longitude: 0 })).toEqual({ x: 256, y: 256 });
+    const top = mercator({ latitude: 85.0511287798, longitude: 180 });
+    expect(top.x).toBeCloseTo(512);
+    expect(top.y).toBeCloseTo(0, 4);
   });
 
-  it("keeps distances true: one map unit is the same number of miles in the west and the east", () => {
-    const a = project(40, -120)!, b = project(41, -120)!, c = project(40, -78)!, d = project(41, -78)!;
-    expect(Math.hypot(a.x - b.x, a.y - b.y) / Math.hypot(c.x - d.x, c.y - d.y)).toBeCloseTo(1, 2);
+  it("surround the places given, and keep Alaska's last islands beside Alaska", () => {
+    const { spots } = map(home("Shemya,AK,99546"), home("Anchorage,AK,99503", "2 Oak St"));
+    const [west, south, east, north] = boundsOf(spots);
+    expect(east - west).toBeLessThan(60);
+    expect(north).toBeGreaterThan(south);
+    expect(boundsOf([{ latitude: 25, longitude: -80 }, { latitude: 47, longitude: -122 }])).toEqual([-122, 25, -80, 47]);
   });
 });
 
-describe("moving around", () => {
-  const size = { width: 400, height: 300 };
-  const spot = (key: string, x: number, y: number): Spot => ({ key, x, y, kind: "zip", name: key });
+describe("markers", () => {
+  const spot = (key: string, x: number, y: number): Spot => ({ key, x, y, latitude: 0, longitude: 0, kind: "zip", name: key });
   const homeAt = (id: number, at: string, band: MapHome["band"] = "high"): MapHome =>
-    ({ id, spot: at, band, score: 95, address: null, place: "Tampa, FL", issues: [], importId: null });
-
-  it("fits every point inside the frame", () => {
-    const points = [{ x: 100, y: 100 }, { x: 800, y: 500 }, { x: 400, y: 50 }];
-    const view = fit(points, size);
-    for (const p of points) {
-      expect(Math.abs((p.x - view.x) * view.scale)).toBeLessThanOrEqual(size.width / 2);
-      expect(Math.abs((p.y - view.y) * view.scale)).toBeLessThanOrEqual(size.height / 2);
-    }
-    expect(fit([{ x: 30, y: 60 }, { x: 930, y: 580 }], size)).toEqual(fit([], size)); // Coast to coast shows it all.
-    expect(Number.isFinite(fit([points[0]], size).scale)).toBe(true);
-    expect(Number.isFinite(fit([], size).scale)).toBe(true);
-  });
-
-  it("zooms around the pointer, and stays within its limits", () => {
-    const view = limit({ x: 500, y: 300, scale: 2 }, size), at = { x: 50, y: 250 };
-    const under = (v: typeof view) => [v.x + (at.x - 200) / v.scale, v.y + (at.y - 150) / v.scale];
-    const after = zoomAt(view, size, at, 3);
-    expect(after.scale).toBe(6);
-    under(after).forEach((value, i) => expect(value).toBeCloseTo(under(view)[i]));
-    expect(zoomAt(view, size, at, 1e9).scale).toBeLessThan(1000);
-    expect(zoomAt(view, size, at, 1e-9).scale).toBeGreaterThan(0.1);
-  });
+    ({ id, spot: at, band, score: 95, address: null, place: "Tampa, FL", issues: [], importId: null, facts: null });
 
   it("joins places that would overlap, at a real place, and separates them when closer", () => {
     const spots = [spot("a", 100, 100), spot("b", 101, 100), spot("c", 300, 100), spot("empty", 200, 100)];
     const homes = [homeAt(1, "a", "low"), homeAt(2, "b"), homeAt(3, "b", "fair"), homeAt(4, "c")];
-    const joined = markersAt(spots, homes, 1);
+    const joined = markersAt(spots, homes, 0, 48);
     expect(joined.map((m) => [m.at.key, m.homes.length])).toEqual([["b", 3], ["c", 1]]);
     expect(joined[0].bands).toEqual({ high: 1, fair: 1, low: 1 });
-    expect(markersAt(spots, homes, 100)).toHaveLength(3);
+    expect(markersAt(spots, homes, 7, 48)).toHaveLength(3);
   });
 
   it("joins a place to the nearest marker, not the biggest", () => {
     const spots = [spot("big", 0, 0), spot("small", 50, 0), spot("between", 40, 0)];
     const homes = [homeAt(1, "big"), homeAt(2, "big"), homeAt(3, "big"), homeAt(4, "small"), homeAt(5, "small"), homeAt(6, "between")];
-    expect(markersAt(spots, homes, 1).map((m) => [m.at.key, m.homes.length])).toEqual([["big", 3], ["small", 3]]);
+    expect(markersAt(spots, homes, 0, 48).map((m) => [m.at.key, m.homes.length])).toEqual([["big", 3], ["small", 3]]);
   });
 });

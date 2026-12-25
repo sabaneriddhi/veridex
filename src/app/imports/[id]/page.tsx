@@ -33,19 +33,18 @@ export default async function SavedImportPage({ params }: PageProps<"/imports/[i
       note={`Saved by ${saved.importedBy} on ${WHEN.format(saved.importedAt)} Eastern.`}
       action={
         <div className="flex flex-wrap gap-2">
-          <Link href={`/imports/${id}/review`} className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 py-2 font-medium text-on-accent">
+          <Link href={`/imports/${id}/review`} className="btn btn-gold">
             {rolledBack ? "See history" : open > 0 ? `Review ${open} question${open === 1 ? "" : "s"}` : "See decisions"}
           </Link>
           {!rolledBack && (
-            <Link href={`/map?import=${id}`} className="inline-flex min-h-11 items-center rounded-md border border-muted px-4 py-2 font-medium">See on a map</Link>
+            <Link href={`/map?import=${id}`} className="btn btn-secondary">See on a map</Link>
           )}
-          <Link href="/" className="inline-flex min-h-11 items-center rounded-md border border-muted px-4 py-2 font-medium">Check another file</Link>
+          <Link href="/" className="btn btn-secondary">Check another file</Link>
         </div>
       }
+      footer={!rolledBack && <RollbackImport importId={id} />}
     >
-      {rolledBack
-        ? <RolledBackNotice by={rolledBack.by} when={WHEN.format(rolledBack.at)} reason={rolledBack.reason} />
-        : <RollbackImport importId={id} />}
+      {rolledBack && <RolledBackNotice by={rolledBack.by} when={WHEN.format(rolledBack.at)} reason={rolledBack.reason} />}
     </ImportPreview>
   );
 }

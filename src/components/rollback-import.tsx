@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { AccessPanel, useAccess } from "./access";
+import { Chevron } from "./score";
 
 export function RolledBackNotice({ by, when, reason }: { by: string; when: string; reason: string | null }) {
   return (
-    <div role="status" className="mt-6 max-w-2xl border-l-2 border-bad pl-4 leading-relaxed">
-      <p className="font-medium text-bad">This import was rolled back and no longer counts.</p>
+    <div role="status" className="mt-6 max-w-2xl rounded-md border-l-[3px] border-bad bg-bad-soft px-4 py-3 leading-relaxed">
+      <p className="font-semibold text-bad">This import was rolled back and no longer counts.</p>
       <p className="text-sm">By {by} on {when} Eastern.{reason && ` Reason: ${reason}`}</p>
       <p className="text-sm text-muted">Everything below is kept as a record. The same file can be imported again.</p>
     </div>
@@ -43,11 +44,11 @@ export function RollbackImport({ importId }: { importId: string }) {
     setSaving(false);
   }
 
-  const field = "mt-1 block w-full rounded-md border border-muted bg-background px-3 py-2 text-base font-normal";
+  const field = "field mt-1.5";
   return (
-    <details id="rollback" className="mt-6 max-w-2xl rounded-lg border border-line bg-panel">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium -outline-offset-2">Roll back this import</summary>
-      <div className="border-t border-line px-4 py-4">
+    <details id="rollback" className="card group mt-14 max-w-2xl">
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between px-5 py-3 text-sm font-medium -outline-offset-2">Roll back this import<Chevron /></summary>
+      <div className="border-t border-line px-5 py-5">
         {access === "unlocked" && (
           <form onSubmit={rollBack} className="mb-3 space-y-3 text-sm">
             <p className="leading-relaxed">
@@ -56,7 +57,7 @@ export function RollbackImport({ importId }: { importId: string }) {
             </p>
             <label className="block font-medium">Your name<input name="by" required maxLength={80} autoComplete="name" className={field} /></label>
             <label className="block font-medium">Reason<input name="reason" required maxLength={300} className={field} /></label>
-            <button type="submit" disabled={busy} className="rounded-md border border-bad px-4 py-2.5 font-medium text-bad disabled:opacity-50">
+            <button type="submit" disabled={busy} className="btn btn-danger">
               {busy ? "Rolling back…" : "Roll back import"}
             </button>
           </form>

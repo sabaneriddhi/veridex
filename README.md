@@ -51,7 +51,7 @@ Every home has a **trust score** out of 100. It starts at 100, and the list of d
 
 Answering a question gives its points back. The score is worked out when a page opens and is never stored.
 
-**Map** at the top of the site shows every saved home, colored by its trust score. Choose a marker to see the homes there, their scores and what is still unresolved. The files have no coordinates, and Veridex does not guess any: a home is shown at the official center of its ZIP, or of its city if the ZIP is unknown or only serves PO boxes. A home with neither is listed below the map with the reason. Addresses appear on this map only after unlocking. **See on a map** on a saved import shows just that import, with addresses, to anyone who has its link.
+**Map** at the top of the site shows every saved home, colored by its trust score. Filter by score, by city or to unresolved homes only. Choose a marker to see the homes there, their scores and what is still unresolved. The files have no coordinates, and Veridex does not guess any: a home is shown at the official center of its ZIP, or of its city if the ZIP is unknown or only serves PO boxes. A home with neither is listed below the map with the reason. Addresses appear on this map only after unlocking. **See on a map** on a saved import shows just that import, with addresses, to anyone who has its link.
 
 A saved import offers two CSV downloads: its trusted homes, or all of its homes with undecided values left blank and named in the last column. Both include reviewers' corrections and leave out anything from rolled back files.
 
@@ -74,7 +74,6 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/quality.ts` | Measures sources and imports, and works out trust scores |
 | `src/engine/score.ts` | Works out each home's trust score, with a reason for every point lost |
 | `src/engine/map.ts` | Places homes on the map, and groups the ones too close to tell apart |
-| `src/engine/projection.ts` | Turns latitude and longitude into a position on the map |
 | `src/engine/export.ts` | Writes homes as CSV |
 | `src/engine/decision.ts` | Checks a value typed by a reviewer |
 | `src/engine/rules.ts` | Every threshold, in one place |
@@ -91,7 +90,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/db/quality.ts` | Loads saved imports for it |
 | `src/app/map` | The property map |
 | `src/server/places.ts` | Looks up ZIP and city centers in `data/geo` |
-| `scripts/build-geo.mjs` | Makes `data/geo` and the state borders from free US Census files |
+| `scripts/build-geo.mjs` | Makes `data/geo` from free US Census files |
 | `src/app/api/imports/[id]/export` | Downloads an import's homes as CSV |
 | `src/db/rollback.ts` | Rolls back an import, and asks about conflicts it leaves behind |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
@@ -232,7 +231,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
 - A home's trust score says how complete, consistent and settled its record is, not that it is true. One tidy record that nothing contradicts scores high, even if it is wrong.
 - The points in both trust scores are a judgment call, and live in `src/engine/rules.ts`. A source's score measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
-- The map is only as exact as a ZIP or a city. Homes that share one share a marker, and it does not show Guam or the other smaller territories.
+- The map is only as exact as a ZIP or a city. Homes that share one share a marker.
+- The map's background comes from OpenFreeMap, a free service with no key and no uptime promise. Without it, the markers and the table of cities still work. It sees which area a visitor looks at, but is never sent an address or a score.
 - The map and the data quality page cover the newest imports, up to 10,000 records, and says when older ones are left out.
 - Layouts were checked in Chrome's phone and tablet emulation, from 320 pixels wide, with touch input. They have not been tried on a real iPhone or Android phone.
 - A decision applies to that home in every import.

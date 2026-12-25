@@ -56,22 +56,22 @@ export function AccessPanel({ access, onChange, purpose }: Props) {
     return (
       <p className="text-sm text-muted">
         You can make changes.{" "}
-        <button type="button" onClick={lock} className="tap-inline py-1 font-medium text-accent underline underline-offset-4">Lock again</button>
+        <button type="button" onClick={lock} className="link tap-inline py-1">Lock again</button>
       </p>
     );
   }
   return (
     <form onSubmit={unlock}>
-      <p className="text-sm">You are in read-only mode. Enter the team passcode to {purpose}.</p>
+      <p className="text-sm font-medium">You are in read-only mode. Enter the team passcode to {purpose}.</p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="min-w-0 flex-1 basis-56 text-sm font-medium">
           Passcode
           <input
             name="passcode" type="password" required maxLength={200} autoComplete="current-password"
-            className="mt-1 block w-full rounded-md border border-muted bg-background px-3 py-2 text-base font-normal"
+            className="field mt-1.5"
           />
         </label>
-        <button type="submit" disabled={busy} className="rounded-md bg-accent px-5 py-2.5 font-medium text-on-accent disabled:opacity-50">
+        <button type="submit" disabled={busy} className="btn btn-primary">
           {busy ? "Checking…" : "Unlock"}
         </button>
       </div>

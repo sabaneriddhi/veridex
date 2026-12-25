@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { QualityAccess } from "@/components/quality-access";
 import { QualityDashboard, type QualityRow } from "@/components/quality-dashboard";
+import { Figures } from "@/components/score";
 import { getPool } from "@/db/client";
 import { loadForQuality } from "@/db/quality";
 import { measureQuality } from "@/engine/quality";
@@ -22,9 +23,9 @@ export default async function QualityPage() {
   if (imports.length === 0) {
     return (
       <div className="max-w-2xl">
-        <h1 className="text-2xl font-semibold tracking-tight">Data quality</h1>
+        <h1 className="page-title">Data quality</h1>
         <p className="mt-3 leading-relaxed text-muted">
-          No files have been saved yet. <Link href="/" className="tap-inline font-medium text-accent underline underline-offset-4">Check a file</Link> to see its quality by source without saving it.
+          No files have been saved yet. <Link href="/" className="link tap-inline">Check a file</Link> to see its quality by source without saving it.
         </p>
       </div>
     );
@@ -46,25 +47,18 @@ export default async function QualityPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Data quality</h1>
-      <p className="mt-1 max-w-2xl text-muted">
+      <h1 className="page-title">Data quality</h1>
+      <p className="mt-2 max-w-3xl text-lg text-pretty text-muted">
         How reliable each source and each saved import is. Rolled back imports are left out.
         {leftOut > 0 && ` Only the newest imports are included, and ${leftOut} older ${leftOut === 1 ? "one is" : "ones are"} not.`}
       </p>
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="flex flex-col-reverse justify-end bg-panel px-4 py-4">
-            <dt className="mt-1 text-sm text-muted">{label}</dt>
-            <dd className="text-3xl font-semibold">{value.toLocaleString("en-US")}</dd>
-          </div>
-        ))}
-      </dl>
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">By source</h2>
+      <div className="mt-8"><Figures items={tiles} /></div>
+      <section className="mt-14">
+        <h2 className="section-title">By source</h2>
         <QualityDashboard rows={bySource.map((q) => ({ ...q, label: q.key }))} noun="source" />
       </section>
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">By import</h2>
+      <section className="mt-14">
+        <h2 className="section-title">By import</h2>
         <p className="mt-1 text-sm text-muted">Times are US Eastern.</p>
         <QualityDashboard rows={byImport} noun="import" />
         <QualityAccess />

@@ -7,6 +7,7 @@ import { scoreHome, type PropertyScore, type ScorePart } from "@/engine/score";
 import { formatValue, isPlace, trustedHomes, type OtherRecord, type TrustedField, type TrustedHome } from "@/engine/trust";
 import type { PreviewRecord } from "@/engine/types";
 import { FIELD_NAMES } from "./record-item";
+import { BANDS, Chevron, ScoreTile } from "./score";
 
 const FIRST = 10;
 const MORE = 25;
@@ -28,8 +29,8 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
   if (homes.length === 0) return null;
 
   return (
-    <section id="homes" className="mt-10">
-      <h2 className="text-lg font-semibold">One record per home</h2>
+    <section id="homes" className="mt-14">
+      <h2 className="section-title">One record per home</h2>
       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
         Records of the same home are combined. A value is used only when the records agree, or when it comes from the most
         recent listing. Anything else waits for a person. Each home has a trust score out of 100: open it to see every point it lost.
@@ -38,12 +39,12 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
         <p className="mt-3 flex flex-wrap gap-x-5 text-sm">
           {/* Plain links, because these are files rather than pages. */}
           {count("trusted") > 0 && (
-            <a href={`/api/imports/${importId}/export`} className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4">
+            <a href={`/api/imports/${importId}/export`} className="link inline-flex min-h-11 items-center">
               Download trusted homes ({count("trusted").toLocaleString("en-US")}, CSV)
             </a>
           )}
           {count("review") > 0 && (
-            <a href={`/api/imports/${importId}/export?homes=all`} className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4">
+            <a href={`/api/imports/${importId}/export?homes=all`} className="link inline-flex min-h-11 items-center">
               Download all homes ({homes.length.toLocaleString("en-US")}, CSV, undecided values left blank)
             </a>
           )}
@@ -54,7 +55,7 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
           <button
             key={status} type="button" aria-pressed={filter === status}
             onClick={() => { setFilter(status); setShown(FIRST); }}
-            className="rounded-md border border-muted px-3 py-2 text-sm font-medium tabular-nums aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+            className="chip"
           >
             {label} ({count(status).toLocaleString("en-US")})
           </button>
@@ -63,12 +64,12 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
       {visible.length === 0 ? (
         <p className="mt-4 text-muted">No homes in this group.</p>
       ) : (
-        <ul className="mt-4 overflow-hidden rounded-lg border border-line bg-panel">
+        <ul className="card mt-4 overflow-hidden">
           {visible.slice(0, shown).map((home) => <HomeItem key={home.row} home={home} trust={scoreHome(home, sourceScores)} />)}
         </ul>
       )}
       {visible.length > shown && (
-        <button type="button" onClick={() => setShown(shown + MORE)} className="mt-4 w-full rounded-md border border-muted py-2.5 font-medium">
+        <button type="button" onClick={() => setShown(shown + MORE)} className="btn btn-secondary mt-4 w-full">
           Show {Math.min(MORE, visible.length - shown)} more homes
         </button>
       )}
@@ -76,11 +77,6 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
   );
 }
 
-const BANDS = {
-  high: { label: "High trust", tone: "text-good", bar: "bg-good" },
-  fair: { label: "Fair trust", tone: "text-warn", bar: "bg-warn" },
-  low: { label: "Low trust", tone: "text-bad", bar: "bg-bad" },
-};
 const PARTS: { part: ScorePart; label: string; perfect: string }[] = [
   { part: "complete", label: "Completeness", perfect: "Every needed value is known." },
   { part: "consistent", label: "Agreement", perfect: "No values are in conflict." },
@@ -90,21 +86,21 @@ const PARTS: { part: ScorePart; label: string; perfect: string }[] = [
 
 /** Shows what every part kept and lost, so the numbers can be added up by hand. */
 function ScoreBreakdown({ trust }: { trust: PropertyScore }) {
-  const { label, tone, bar } = BANDS[trust.band];
+  const { label, text: tone, mark } = BANDS[trust.band];
   return (
-    <section aria-label="Trust score" className="mt-3 rounded-md border border-line bg-background p-3">
+    <section aria-label="Trust score" className="mt-1 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span><span className={`text-2xl font-semibold ${tone}`}>{trust.score}</span> <span className="text-muted">out of 100</span></span>
-        <span className={`font-medium ${tone}`}>{label}</span>
+        <span><span className={`text-3xl font-semibold tracking-tight ${tone}`}>{trust.score}</span> <span className="text-muted">out of 100</span></span>
+        <span className={`font-medium ${tone}`}>{label} trust</span>
       </p>
-      <div aria-hidden className="mt-1 h-2 rounded-r bg-line"><div className={`h-2 rounded-r ${bar}`} style={{ width: `${trust.score}%` }} /></div>
-      <ul className="mt-2 divide-y divide-line">
+      <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-line"><div className={`h-2 rounded-full ${mark}`} style={{ width: `${trust.score}%` }} /></div>
+      <ul className="mt-3 grid gap-x-10 lg:grid-cols-2">
         {PARTS.map(({ part, label, perfect }) => {
           const lost = trust.deductions.filter((d) => d.part === part);
           const most = LIMITS.propertyScore.parts[part];
           const kept = most - lost.reduce((sum, d) => sum + d.points, 0);
           return (
-            <li key={part} className="py-2 last:pb-0">
+            <li key={part} className="border-t border-line py-3 first:border-t-0 lg:[&:nth-child(2)]:border-t-0">
               <p className="flex justify-between gap-3">
                 <span className="font-medium">{label}</span>
                 <span className="shrink-0 tabular-nums text-muted">{kept} of {most}</span>
@@ -137,29 +133,25 @@ function HomeItem({ home, trust }: { home: TrustedHome; trust: PropertyScore }) 
   ]);
   return (
     <li className="border-b border-line last:border-b-0">
-      <details>
-        <summary className="grid cursor-pointer grid-cols-[auto_1fr_auto] gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 -outline-offset-2 hover:bg-background">
-          <span className="row-span-2 w-11 text-center">
-            <span className="sr-only">Trust score </span>
-            <span className={`block text-2xl leading-7 font-semibold ${BANDS[trust.band].tone}`}>{trust.score}</span>
-            <span className="sr-only"> out of 100, </span>
-            <span className="block text-xs text-muted">{BANDS[trust.band].label.split(" ")[0]}</span>
-          </span>
+      <details className="group">
+        <summary className="grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-4 -outline-offset-2 transition-colors hover:bg-background sm:grid-cols-[auto_1fr_auto_auto] sm:gap-x-5 sm:px-5">
+          <span className="row-span-2 self-start"><ScoreTile score={trust.score} band={trust.band} /></span>
           <span className="min-w-0">
-            <span className="block font-medium">{home.address}</span>
+            <span className="block font-semibold">{home.address}</span>
             <span className="block text-sm text-muted">{home.place || "No location"}</span>
           </span>
           <span className="text-right">
-            <span className="block font-medium tabular-nums">{price.value !== null ? formatValue("list_price", price.value) : "Price undecided"}</span>
+            <span className="block font-semibold tabular-nums">{price.value !== null ? formatValue("list_price", price.value) : "Price undecided"}</span>
             <span className="block text-sm text-muted tabular-nums">{home.records} record{home.records === 1 ? "" : "s"}</span>
           </span>
-          {undecided.size > 0 && <span className="col-span-2 text-sm text-warn">To decide: {[...undecided].join(", ")}</span>}
+          <span className="row-span-2 hidden sm:block"><Chevron /></span>
+          {undecided.size > 0 && <span className="col-span-2 text-sm font-medium text-warn">To decide: {[...undecided].join(", ")}</span>}
         </summary>
-        <div className="px-4 pt-1 pb-4 text-sm">
+        <div className="border-t border-line bg-background px-4 pt-3 pb-4 text-sm sm:px-5 sm:pt-5">
           <ScoreBreakdown trust={trust} />
           <p className="mt-3 text-muted">Sources: {home.sources.join(", ")}</p>
           {home.questions.length > 0 && (
-            <ul className="mt-3 space-y-1 border-l-2 border-warn pl-3">{home.questions.map((q) => <li key={q}>{q}</li>)}</ul>
+            <ul className="note mt-3 space-y-1">{home.questions.map((q) => <li key={q}>{q}</li>)}</ul>
           )}
           <dl className="mt-3 divide-y divide-line border-t border-line">
             {[...open, ...home.fields.filter((f) => f.state !== "review")].map((f) => <FieldRow key={f.field} item={f} />)}

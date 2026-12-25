@@ -1,15 +1,13 @@
 /**
  * Rebuilds the map's data from free US Census Bureau files. Only needed when the Census publishes new ones.
  *
- *   node --experimental-strip-types scripts/build-geo.mjs <folder>
+ *   node scripts/build-geo.mjs <folder>
  *
- * The folder holds these three, unzipped, from https://www2.census.gov/geo:
+ * The folder holds these two, unzipped, from https://www2.census.gov/geo:
  *   2024_Gaz_zcta_national.txt and 2024_Gaz_place_national.txt  (docs/maps-data/data/gazetteer/2024_Gazetteer)
- *   cb_2023_us_state_20m.kml                                    (tiger/GENZ2023/kml)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { project } from "../src/engine/projection.ts";
 
 const folder = process.argv[2];
 if (!folder) throw new Error("Give the folder that holds the Census files.");
@@ -43,13 +41,4 @@ const places = [...byName].flatMap(([key, all]) => {
 });
 writeFileSync("data/geo/places.csv", `state,city,latitude,longitude\n${places.join("\n")}\n`);
 
-let outline = "";
-for (const [, ring] of read("cb_2023_us_state_20m.kml").matchAll(/<coordinates>([^<]+)<\/coordinates>/g)) {
-  const points = ring.trim().split(/\s+/).map((p) => p.split(",").map(Number)).map(([lon, lat]) => project(lat, lon));
-  if (points.some((p) => !p)) throw new Error("A state border falls outside the map.");
-  // Whole tenths, each written as a step from the last, which halves the size.
-  const tenths = points.map((p) => [Math.round(p.x * 10), Math.round(p.y * 10)]).filter(([x, y], i, all) => i === 0 || x !== all[i - 1][0] || y !== all[i - 1][1]);
-  if (tenths.length > 3) outline += tenths.slice(0, -1).map(([x, y], i, all) => (i === 0 ? `M${x} ${y}l` : `${x - all[i - 1][0]} ${y - all[i - 1][1]}`)).join(" ") + "z";
-}
-writeFileSync("src/components/us-outline.ts", `/** State borders, made by scripts/build-geo.mjs from US Census Bureau data. In tenths of a map unit. */\nexport const US_OUTLINE = "${outline}";\n`);
-console.log(`${zips.length} ZIPs, ${places.length} cities, ${Math.round(outline.length / 1024)} KB of borders`);
+console.log(`${zips.length} ZIPs, ${places.length} cities`);

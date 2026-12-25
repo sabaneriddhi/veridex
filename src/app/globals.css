@@ -1,34 +1,28 @@
 @import "tailwindcss";
 
+/* Warm paper, charcoal and a little gold. Gold decorates and never means anything: green, orange and red do that. */
 :root {
-  color-scheme: light dark;
-  --background: #f8f9f7;
-  --foreground: #17211d;
-  --muted: #56625c;
-  --line: #d8ded9;
+  color-scheme: light;
+  --background: #faf8f4;
+  --foreground: #2b2a28;
+  --muted: #6b655b;
+  --line: #e8e2d7;
+  --edge: #8f8778;
   --panel: #ffffff;
-  --accent: #17503c;
+  --sand: #f4efe6;
+  --stone: #b9ae9b;
+  --accent: #2b2a28;
   --on-accent: #ffffff;
-  --good: #17694b;
-  --warn: #8f5200;
-  --warn-soft: #fbf1de;
-  --bad: #a32a22;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #101614;
-    --foreground: #e8eeea;
-    --muted: #9daba4;
-    --line: #2a3531;
-    --panel: #18201d;
-    --accent: #8fd0b4;
-    --on-accent: #0d1b15;
-    --good: #86cfae;
-    --warn: #eab565;
-    --warn-soft: #2f2616;
-    --bad: #f09a90;
-  }
+  --gold: #c39a57;
+  --gold-ink: #80602a;
+  --gold-soft: #f6efe1;
+  --good: #1f7a55;
+  --good-soft: #e9f3ed;
+  --warn: #925205;
+  --warn-mark: #c4760f;
+  --warn-soft: #fbf0de;
+  --bad: #a3262a;
+  --bad-soft: #fae9e8;
 }
 
 @theme inline {
@@ -39,10 +33,21 @@
   --color-panel: var(--panel);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-edge: var(--edge);
+  --color-sand: var(--sand);
+  --color-stone: var(--stone);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
   --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
+  --color-warn-mark: var(--warn-mark);
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --shadow-card: 0 1px 2px rgb(60 48 28 / 0.05), 0 4px 16px -6px rgb(60 48 28 / 0.08);
+  --shadow-float: 0 2px 6px rgb(60 48 28 / 0.08), 0 18px 40px -12px rgb(60 48 28 / 0.25);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -53,6 +58,10 @@
   input:not([type="file"]) {
     min-height: 2.75rem;
   }
+  /* The header stays at the top, so anything scrolled to stops below it. */
+  html {
+    scroll-padding-top: 5rem;
+  }
   /* Names, addresses and notes come from files and people, and may have no spaces. */
   body {
     overflow-wrap: anywhere;
@@ -61,6 +70,44 @@
   table {
     overflow-wrap: break-word;
   }
+}
+
+/* The pieces every page is built from. */
+@utility card {
+  @apply rounded-xl border border-line bg-panel shadow-card;
+}
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-5 py-2 text-sm font-semibold transition-colors disabled:cursor-default disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply bg-accent text-on-accent hover:bg-[#45423d];
+}
+@utility btn-gold {
+  @apply bg-gold text-foreground hover:bg-[#d0aa6a];
+}
+@utility btn-secondary {
+  @apply border border-edge bg-panel hover:border-foreground hover:bg-sand;
+}
+@utility btn-danger {
+  @apply border border-bad bg-panel text-bad hover:bg-bad-soft;
+}
+@utility chip {
+  @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-edge bg-panel px-4 py-2 text-sm font-medium tabular-nums transition-colors hover:border-foreground aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent;
+}
+@utility field {
+  @apply block w-full rounded-md border border-edge bg-panel px-3 py-2 text-base font-normal transition-colors hover:border-foreground aria-invalid:border-bad;
+}
+@utility link {
+  @apply cursor-pointer font-semibold underline decoration-gold decoration-2 underline-offset-4 hover:decoration-foreground;
+}
+@utility page-title {
+  @apply text-3xl font-semibold tracking-tight text-balance sm:text-4xl;
+}
+@utility section-title {
+  @apply text-xl font-semibold tracking-tight;
+}
+@utility note {
+  @apply rounded-md border-l-[3px] border-warn-mark bg-warn-soft px-4 py-3 text-sm leading-relaxed;
 }
 
 /* A link or button inside a sentence keeps its line height, but takes taps from around it. */
@@ -81,6 +128,22 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--gold-ink);
   outline-offset: 2px;
+}
+
+/* The map library's own small print and messages, in the site's type. */
+.maplibregl-map {
+  font: inherit;
+}
+.maplibregl-ctrl-attrib {
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.maplibregl-cooperative-gesture-screen {
+  background: rgb(43 42 40 / 0.55);
+  font-size: 1rem;
 }
