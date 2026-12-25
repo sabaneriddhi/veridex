@@ -2,7 +2,7 @@
 
 Helps a property team turn messy listing data from several sources into records they can trust, with a reason for every change.
 
-**Live URL:** not deployed yet
+**Live URL:** https://veridex-green-pi.vercel.app
 **Track:** 3, Messy Property Data
 **Video walkthrough:** not recorded yet
 
@@ -14,7 +14,7 @@ The same house arrives from five sources with different prices, misspelled citie
 
 Built in milestones. Each one is tested before the next starts.
 
-- [x] Project setup, health check, tests and CI
+- [x] Project setup, health check, tests, CI and first deployment
 - [ ] Rules engine: normalize, validate, match, merge
 - [ ] Database, CSV import and preview
 - [ ] Results screen with quality by source
@@ -24,7 +24,7 @@ Built in milestones. Each one is tested before the next starts.
 
 ## Architecture
 
-Next.js and TypeScript, with Postgres on Neon and hosting on Vercel (both planned). The rules engine will be plain functions with no database or UI code, so it can be tested alone.
+Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rules engine will be plain functions with no database or UI code, so it can be tested alone.
 
 ## Running locally
 
