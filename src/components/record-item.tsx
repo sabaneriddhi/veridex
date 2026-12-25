@@ -31,6 +31,8 @@ export function RecordItem({ record }: { record: PreviewRecord }) {
     clean.baths !== null ? `${clean.baths} ba` : "? ba",
     clean.sqft !== null ? `${clean.sqft.toLocaleString("en-US")} sq ft` : "? sq ft",
   ].join(" · ");
+  const isCopy = issues.some((i) => i.code === "duplicate_row");
+  const status = isCopy ? { label: "Exact copy", tone: "text-muted" } : STATUS[record.status];
   const sorted = [...issues].sort((a, b) => ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome));
 
   return (
@@ -44,8 +46,8 @@ export function RecordItem({ record }: { record: PreviewRecord }) {
           <span className="col-span-2 row-start-2 text-sm text-muted tabular-nums sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:self-center">
             {facts}
           </span>
-          <span className={`text-right text-sm font-medium sm:col-start-3 sm:self-center ${STATUS[record.status].tone}`}>
-            {STATUS[record.status].label}
+          <span className={`text-right text-sm font-medium sm:col-start-3 sm:self-center ${status.tone}`}>
+            {status.label}
           </span>
         </summary>
         <div className="px-4 pt-3 pb-4 text-sm">
@@ -69,11 +71,12 @@ export function RecordItem({ record }: { record: PreviewRecord }) {
 
 function IssueItem({ issue }: { issue: Issue }) {
   const original = issue.original.trim() === "" ? "blank" : issue.original;
+  const outcome = issue.code === "duplicate_row" ? { label: "Counted once", tone: "text-muted" } : OUTCOME[issue.outcome];
   return (
     <li className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[1.2fr_2fr]">
       <span>
         <span className="block font-medium">{FIELD_NAMES[issue.field]}</span>
-        <span className={OUTCOME[issue.outcome].tone}>{OUTCOME[issue.outcome].label}</span>
+        <span className={outcome.tone}>{outcome.label}</span>
       </span>
       <span className="min-w-0 break-words">
         {issue.field !== "row" && (

@@ -39,6 +39,7 @@ Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rul
 | `src/engine/normalize.ts` | Standardizes addresses, cities, ZIPs, numbers and dates |
 | `src/engine/validate.ts` | Checks one record on its own |
 | `src/engine/match.ts` | Finds duplicates and compares records of the same home |
+| `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/rules.ts` | Every threshold, in one place |
 | `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
 | `src/app/api/imports/preview` | Upload endpoint |
@@ -65,11 +66,17 @@ npm run lint
 npm run typecheck
 ```
 
-The tests cover each cleaning rule, duplicate matching, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
+The tests cover each cleaning rule, duplicate matching, apartment units, shifted and malformed rows, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
 
 ## Data
 
 `data/` holds the synthetic files supplied with the challenge. `messy-properties.csv` is the import to clean. `properties.csv` is used only as an answer key in tests, never as an input to the cleaning rules.
+
+## Known limitations
+
+- City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
+- An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
+- A property at the same address with different details is sent to a person, because it may be a separate unit.
 
 ## More
 

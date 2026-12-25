@@ -7,7 +7,7 @@ export const FIELDS = [
 export type Field = (typeof FIELDS)[number];
 
 /** Cells exactly as they arrived. A missing column is absent, not blank. */
-export type RawRow = Partial<Record<Field | "id" | "record_id", string>>;
+export type RawRow = Partial<Record<Field | "id" | "record_id" | "unit", string>>;
 
 /** null means there is no value we are willing to vouch for. */
 export type CleanRecord = {
@@ -40,10 +40,12 @@ export type CleanRecord = {
 export type Outcome = "fixed" | "filled" | "review" | "rejected";
 
 export type IssueCode =
-  | "address_format" | "address_missing" | "row_misaligned"
-  | "city_format" | "city_spelling" | "city_missing"
+  | "address_format" | "address_missing" | "address_conflict" | "unit_missing"
+  | "row_misaligned" | "duplicate_row"
+  | "city_format" | "city_spelling" | "city_unrecognized" | "city_missing"
   | "state_format" | "state_invalid"
-  | "zip_format" | "zip_missing" | "zip_incomplete" | "zip_wrong_state"
+  | "zip_format" | "zip_missing" | "zip_incomplete" | "zip_invalid"
+  | "zip_wrong_state" | "zip_wrong_city"
   | "number_format" | "number_unreadable"
   | "price_missing" | "price_implausible"
   | "beds_missing" | "beds_implausible"
@@ -92,6 +94,8 @@ export type Preview = {
     homes: number;
     duplicatedHomes: number;
     extraRecords: number;
+    /** Rows identical to an earlier row. They are listed but never used as evidence. */
+    copiedRows: number;
     clean: number;
     fixed: number;
     review: number;

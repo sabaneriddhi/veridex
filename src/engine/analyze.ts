@@ -1,13 +1,24 @@
-import { correctCitySpelling, flagPossibleDuplicates, groupByHome, reconcileHome, type Working } from "./match";
+import { checkZipAgainstCity, correctCitySpelling, flagPossibleDuplicates, groupByHome, reconcileHome, type Working } from "./match";
 import { inferDateOrders, isBlank } from "./normalize";
 import { parseCsv, type ParsedRow } from "./parse";
 import { ISSUE_LABELS } from "./rules";
-import type { Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RecordStatus } from "./types";
+import type { CleanRecord, Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RecordStatus } from "./types";
 import { validateRecord } from "./validate";
 
 /** Turns the text of a CSV file into a preview. Saves nothing. Throws ImportError if unreadable. */
 export function analyzeCsv(text: string, today: string): Preview {
-  const { rows, columns, ignored } = parseCsv(text);
+  const parsed = parseCsv(text);
+  const { columns, ignored } = parsed;
+
+  // An exact copy adds nothing, and must not count as extra evidence for any rule.
+  const firstByContent = new Map<string, number>();
+  const copyOf = new Map<number, number>();
+  for (const { row, fingerprint } of parsed.rows) {
+    const first = firstByContent.get(fingerprint);
+    if (first === undefined) firstByContent.set(fingerprint, row);
+    else copyOf.set(row, first);
+  }
+  const rows = parsed.rows.filter((r) => !copyOf.has(r.row));
   const dateOrders = inferDateOrders(rows.filter((r) => !r.misaligned).map((r) => r.raw.listed_date ?? ""));
 
   const working: Working[] = rows.map(({ row, raw, misaligned }) => {
@@ -25,12 +36,13 @@ export function analyzeCsv(text: string, today: string): Preview {
 
   const usable = working.filter((r) => r.usable);
   correctCitySpelling(usable);
+  checkZipAgainstCity(usable);
   const homes = groupByHome(usable);
   for (const records of homes.values()) reconcileHome(records);
   flagPossibleDuplicates(homes);
 
   const homeOf = new Map([...homes.values()].flatMap((home) => home.map((r) => [r.row, home] as const)));
-  const records: PreviewRecord[] = working.map(({ row, clean, issues }, i) => ({
+  const unique: PreviewRecord[] = working.map(({ row, clean, issues }, i) => ({
     row,
     recordId: rows[i].raw.record_id?.trim() || null,
     clean,
@@ -39,6 +51,9 @@ export function analyzeCsv(text: string, today: string): Preview {
     duplicateRows: (homeOf.get(row) ?? []).map((r) => r.row).filter((r) => r !== row),
   }));
 
+  const byRow = new Map(unique.map((r) => [r.row, r]));
+  const records = parsed.rows.map(({ row }) => byRow.get(row) ?? copyRecord(row, byRow.get(copyOf.get(row)!)!));
+
   const count = (status: RecordStatus) => records.filter((r) => r.status === status).length;
   return {
     totals: {
@@ -46,12 +61,23 @@ export function analyzeCsv(text: string, today: string): Preview {
       homes: homes.size,
       duplicatedHomes: [...homes.values()].filter((h) => h.length > 1).length,
       extraRecords: usable.length - homes.size,
+      copiedRows: copyOf.size,
       clean: count("clean"), fixed: count("fixed"), review: count("review"), rejected: count("rejected"),
     },
     issues: summarize(records),
-    notices: fileNotices(rows, homeOf, columns, ignored),
+    notices: [...copyNotice(copyOf.size), ...fileNotices(rows, homeOf, columns, ignored)],
     records,
   };
+}
+
+/** The first copy carries any decisions, so a person is never asked the same thing twice. */
+function copyRecord(row: number, first: PreviewRecord): PreviewRecord {
+  const clean: CleanRecord = { ...first.clean };
+  const issue: Issue = {
+    code: "duplicate_row", outcome: "fixed", field: "row", original: "", value: null,
+    reason: `Identical to row ${first.row}, so it is counted once.`,
+  };
+  return { row, recordId: first.recordId, clean, issues: [issue], status: "fixed", duplicateRows: [first.row] };
 }
 
 function statusOf(issues: Issue[]): RecordStatus {
@@ -77,6 +103,9 @@ function summarize(records: PreviewRecord[]): IssueSummary[] {
     (a, b) => b.review + b.rejected - (a.review + a.rejected) || b.records - a.records,
   );
 }
+
+const copyNotice = (n: number): string[] =>
+  n === 0 ? [] : [`${n} row${n === 1 ? " is an exact copy" : "s are exact copies"} of another row and ${n === 1 ? "is" : "are"} counted once.`];
 
 function fileNotices(
   rows: ParsedRow[], homeOf: Map<number, Working[]>, columns: Set<string>, ignored: string[],

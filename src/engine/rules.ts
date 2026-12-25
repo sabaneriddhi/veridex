@@ -11,21 +11,31 @@ export const LIMITS = {
   oldestYearBuilt: 1800,
   /** A city is treated as a typo only if the likely spelling is this common in the file. */
   citySpelling: { minCount: 3, minRatio: 3, minLength: 5 },
+  /** Unambiguous dates needed, with none against, before day or month order is inferred. */
+  dateOrder: { minClearDates: 3 },
+  /** A ZIP this far from every ZIP of its city does not belong to it. */
+  cityZip: { maxMiles: 25, largeCityZips: 5 },
 } as const;
 
 export const ISSUE_LABELS: Record<IssueCode, string> = {
   address_format: "Address formatting",
   address_missing: "No usable address",
+  address_conflict: "Address contradicts itself",
+  unit_missing: "Unit number may be missing",
   row_misaligned: "Columns do not line up",
+  duplicate_row: "Exact copy of another row",
   city_format: "City formatting",
   city_spelling: "City misspelled",
+  city_unrecognized: "City not recognized",
   city_missing: "City missing",
   state_format: "State formatting",
   state_invalid: "State missing or unknown",
   zip_format: "ZIP formatting",
   zip_missing: "ZIP missing",
   zip_incomplete: "ZIP incomplete",
+  zip_invalid: "ZIP invalid",
   zip_wrong_state: "ZIP not in this state",
+  zip_wrong_city: "ZIP not in this city",
   number_format: "Number formatting",
   number_unreadable: "Number unreadable",
   price_missing: "Price missing",

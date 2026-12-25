@@ -85,7 +85,7 @@ describe("matching", () => {
 
 describe("comparing records of the same home", () => {
   it("fills a gap when the others agree, and says where from", () => {
-    const { clean, issues } = analyze(home({ beds: "" }), home(), home()).records[0];
+    const { clean, issues } = analyze(home({ beds: "" }), home(), home({ source: "Partner Feed" })).records[0];
     expect(clean.beds).toBe(3);
     expect(issues[0]).toMatchObject({ code: "beds_missing", outcome: "filled", value: "3" });
     expect(issues[0].reason).toContain("rows 3, 4");
@@ -117,8 +117,124 @@ describe("city spelling", () => {
     expect(p.records[0].clean.city).toBe("Dallas");
     expect(codes(p)).toEqual(["city_spelling:fixed"]);
   });
-  it("leaves it alone when the ZIP points somewhere else", () => {
-    expect(analyze(home({ city: "Dalas", zip: "79901" }), ...many).records[0].clean.city).toBe("Dalas");
+  it("asks a person when the ZIP points somewhere else", () => {
+    const p = analyze(home({ city: "Dalas", zip: "79901" }), ...many);
+    expect(p.records[0].clean.city).toBe("Dalas");
+    expect(codes(p)).toEqual(["city_unrecognized:review"]);
+  });
+  it("uses the record's own ZIP when the file is small", () => {
+    expect(analyze(home({ city: "Dalas" })).records[0].clean.city).toBe("Dallas");
+  });
+  it("never changes one real city into another", () => {
+    const allen = ["1 A St", "2 B St", "3 C St"].map((address) => home({ address, city: "Allen", zip: "75013" }));
+    expect(analyze(home({ city: "Allen", zip: "" }), ...allen).records[0].clean.city).toBe("Allen");
+    const garwood = ["1 A St", "2 B St", "3 C St"].map((address) => home({ address, city: "Garwood", zip: "" }));
+    expect(analyze(home({ city: "Harwood", zip: "" }), ...garwood).records[0].clean.city).toBe("Harwood");
+  });
+});
+
+describe("same address, different details", () => {
+  it("asks a person, and copies nothing between records that may be separate units", () => {
+    const p = analyze(home({ beds: "3", sqft: "1500", baths: "" }), home({ beds: "5", sqft: "3200", baths: "4" }));
+    expect(codes(p)).toEqual(["baths_missing:review", "detail_conflict:review", "detail_conflict:review"]);
+    expect(p.records[0].clean.baths).toBeNull();
+  });
+  it("still fills other gaps when only the price is disputed", () => {
+    const p = analyze(home({ beds: "", list_price: "210000" }), home());
+    expect(codes(p)).toEqual(["beds_missing:filled", "price_conflict:review"]);
+  });
+});
+
+describe("apartments and units", () => {
+  it("matches one unit written three ways", () => {
+    const p = analyze(home({ address: "10 Oak St Apt 4" }), home({ address: "10 Oak St #4" }), home({ address: "10 Oak Street Unit 4" }));
+    expect(p.totals.homes).toBe(1);
+  });
+  it("never merges or flags different units", () => {
+    const p = analyze(home({ address: "10 Oak St Apt A" }), home({ address: "10 Oak St Apt B" }));
+    expect(p.totals).toMatchObject({ homes: 2, review: 0 });
+  });
+  it("uses a separate unit column", () => {
+    const p = analyzeCsv("address,unit,city,state,list_price\n10 Oak St,1,Dallas,TX,200000\n10 Oak St,2,Dallas,TX,350000", TODAY);
+    expect(p.totals).toMatchObject({ homes: 2, review: 0 });
+    expect(p.records[0].clean.address).toBe("10 Oak St Unit 1");
+  });
+  it("flags a unit column that contradicts the address", () => {
+    const p = analyzeCsv("address,unit,city,state,list_price\n10 Oak St Apt 1,2,Dallas,TX,200000", TODAY);
+    expect(codes(p)).toContain("address_conflict:review");
+  });
+  it("asks when one record has no unit, or an unlabeled one", () => {
+    const p = analyze(home(), home({ address: "10 Oak St Apt 4" }), home({ address: "10 Oak St 4" }));
+    expect(p.totals.homes).toBe(3);
+    expect(codes(p)).toEqual(["unit_missing:review"]);
+    expect(codes(p, 2)).toEqual(["possible_duplicate:review"]);
+  });
+});
+
+describe("prices that cannot be real", () => {
+  it.each(["0", "$0.00", "-200000", "$-5", "200.000"])("%s is refused", (list_price) => {
+    const p = analyze(home({ list_price }));
+    expect(p.records[0].clean.list_price).toBeNull();
+    expect(codes(p)).toEqual(["price_implausible:review"]);
+  });
+  it.each(["(200000)", "call", "2E+05"])("%s is not guessed at", (list_price) => {
+    expect(codes(analyze(home({ list_price }), home()))).toEqual(["number_unreadable:review"]);
+  });
+  it("questions zero bedrooms in a house", () => {
+    const p = analyzeCsv("address,city,state,list_price,beds,property_type\n10 Oak St,Dallas,TX,200000,0,Single Family", TODAY);
+    expect(codes(p)).toEqual(["beds_implausible:review"]);
+  });
+});
+
+describe("city and ZIP together", () => {
+  it.each([["77098", "Houston"], ["76148", "Fort Worth"]])("catches %s used for Dallas", (zip, actual) => {
+    const { clean, issues } = analyze(home({ zip })).records[0];
+    expect(clean.zip).toBeNull();
+    expect(issues).toMatchObject([{ code: "zip_wrong_city", outcome: "review", reason: `${zip} is in ${actual}, not Dallas.` }]);
+  });
+  it("accepts a suburb that shares a neighbour's ZIP", () => {
+    expect(analyze(home({ city: "Watauga", zip: "76148" })).records[0].status).toBe("clean");
+  });
+  it("replaces the wrong ZIP only when the home's other records agree", () => {
+    expect(codes(analyze(home({ zip: "77098" }), home()))).toEqual(["zip_wrong_city:filled"]);
+  });
+});
+
+describe("exact copies", () => {
+  it("counts them once and asks about them once", () => {
+    const p = analyze(home({ zip: "" }), home({ zip: "" }), home({ zip: "" }));
+    expect(p.totals).toMatchObject({ records: 3, homes: 1, duplicatedHomes: 0, copiedRows: 2, review: 1 });
+    expect(codes(p, 1)).toEqual(["duplicate_row:fixed"]);
+    expect(p.notices).toEqual(["2 rows are exact copies of another row and are counted once."]);
+  });
+  it("does not let copies act as evidence", () => {
+    const copy = home({ address: "9 Elm St", listed_date: "17-11-2026" });
+    expect(codes(analyze(home({ listed_date: "02-04-2026" }), copy, copy, copy))).toEqual(["date_ambiguous:review"]);
+  });
+});
+
+describe("blank and shifted cells", () => {
+  it("reports every blank a record needs", () => {
+    const p = analyze(home({ city: "", state: "", zip: " ", beds: "N/A", baths: "-", sqft: "null", list_price: "", listed_date: "" }));
+    expect(codes(p).sort()).toEqual([
+      "baths_missing:review", "beds_missing:review", "city_missing:review", "price_missing:review",
+      "sqft_missing:review", "state_invalid:review", "zip_missing:review",
+    ]);
+  });
+  it("reads commas inside quotes", () => {
+    const { clean } = analyze(home({ address: '"10 Oak St, Apt 4"', list_price: '"$200,000"' })).records[0];
+    expect(clean).toMatchObject({ address: "10 Oak St Unit 4", list_price: 200000 });
+  });
+  it("rejects an unquoted comma even when the last cell is blank", () => {
+    expect(codes(analyze(home({ list_price: "$200,000", listed_date: "" })))).toEqual(["row_misaligned:rejected"]);
+  });
+  it("rejects a row that is cut short, without affecting the others", () => {
+    const p = analyze("R1,P1,10 Oak St,Dallas,TX", home());
+    expect(p.records.map((r) => r.status)).toEqual(["rejected", "clean"]);
+  });
+  it("trims a full address only when it matches the other columns", () => {
+    expect(analyze(home({ address: '"10 Oak St, Dallas, TX 75236"' })).records[0].clean.address).toBe("10 Oak St");
+    expect(codes(analyze(home({ address: '"10 Oak St, Houston, TX 77098"' })))).toContain("address_conflict:review");
   });
 });
 
@@ -156,7 +272,7 @@ describe("the challenge files", () => {
 
   it("finds the homes and sorts the records", () => {
     expect(messy.totals).toEqual({
-      records: 187, homes: 120, duplicatedHomes: 30, extraRecords: 67,
+      records: 187, homes: 120, duplicatedHomes: 30, extraRecords: 67, copiedRows: 0,
       clean: 11, fixed: 115, review: 61, rejected: 0,
     });
   });
@@ -169,6 +285,13 @@ describe("the challenge files", () => {
     ["city_spelling", 5, 0],
   ])("%s: %i records, %i left for a person", (code, records, review) => {
     expect(messy.issues.find((i) => i.code === code)).toMatchObject({ records, review });
+  });
+
+  it("finds no city and ZIP mismatches, exact copies or unit problems in it", () => {
+    const found = messy.issues.map((i) => i.code);
+    for (const code of ["zip_wrong_city", "zip_wrong_state", "duplicate_row", "unit_missing", "detail_conflict"]) {
+      expect(found).not.toContain(code);
+    }
   });
 
   it("raises no false alarms on the clean file", () => {

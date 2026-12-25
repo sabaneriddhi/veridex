@@ -17,10 +17,21 @@ describe("normalizeAddress", () => {
     expect(normalizeAddress(raw)).toBeNull());
 });
 
+describe("units", () => {
+  it.each(["10 Oak St Apt 4b", "10 Oak St, #4B", "10 Oak Street Unit #4b", "10 oak st apt4B", "10 Oak St Apartment 4B"])(
+    "%s is Unit 4B", (raw) => expect(normalizeAddress(raw)).toBe("10 Oak St Unit 4B"));
+  it("keeps suites apart from units, and leaves road numbers alone", () => {
+    expect(normalizeAddress("10 Oak St Suite 4")).toBe("10 Oak St Ste 4");
+    expect(normalizeAddress("10 Highway 12")).toBe("10 Highway 12");
+    expect(normalizeAddress("12 Aptos")).toBe("12 Aptos");
+  });
+});
+
 describe("normalizeCity and normalizeState", () => {
   it("fixes casing, spacing and abbreviations", () => {
     expect(normalizeCity("KANSAS CITY ")).toBe("Kansas City");
     expect(normalizeCity("Ft Worth")).toBe("Fort Worth");
+    expect(normalizeCity("St. Louis")).toBe("Saint Louis");
   });
   it("accepts codes and full names, and refuses anything else", () => {
     expect(normalizeState("tx")).toBe("TX");
@@ -38,6 +49,8 @@ describe("normalizeZip", () => {
     expect(normalizeZip("2139", "MA")).toEqual({ kind: "ok", zip: "02139" });
     expect(normalizeZip("6416", "MO")).toEqual({ kind: "incomplete" });
   });
+  it.each(["00000", "99999", "abcde", "752366"])("refuses %s", (raw) =>
+    expect(normalizeZip(raw, null)).toEqual({ kind: "invalid" }));
   it("catches a ZIP from another state", () => {
     expect(normalizeZip("30301", "TX")).toEqual({ kind: "wrong_state", zip: "30301" });
   });
@@ -54,12 +67,17 @@ describe("parseNumber", () => {
 
 describe("dates", () => {
   it("learns the order for each separator from unambiguous dates", () => {
-    expect(inferDateOrders(["17-11-2026", "02-04-2026", "5/25/2026"])).toEqual({
+    expect(inferDateOrders([
+      "17-11-2026", "18-11-2026", "19-11-2026", "02-04-2026", "5/25/2026", "5/26/2026", "5/27/2026",
+    ])).toEqual({
       "-": "day-first", "/": "month-first",
     });
   });
   it("learns nothing when the evidence conflicts", () => {
-    expect(inferDateOrders(["17-11-2026", "11-17-2026"])).toEqual({});
+    expect(inferDateOrders(["17-11-2026", "18-11-2026", "19-11-2026", "11-17-2026"])).toEqual({});
+  });
+  it("learns nothing from one or two dates", () => {
+    expect(inferDateOrders(["17-11-2026", "18-11-2026", "02-04-2026"])).toEqual({});
   });
   it("applies the learned order, and says it was assumed", () => {
     expect(normalizeDate("02-04-2026", { "-": "day-first" })).toEqual({

@@ -11,13 +11,14 @@ type Column = keyof RawRow;
 const ALIASES: Partial<Record<Column, string[]>> = {
   record_id: ["recordnumber"],
   id: ["propertyid"],
-  address: ["streetaddress", "street", "propertyaddress", "address1"],
+  address: ["streetaddress", "street", "propertyaddress", "address1", "addressline1"],
+  unit: ["unitnumber", "unitno", "apt", "aptnumber", "aptno", "apartment", "suite", "address2", "addressline2"],
   city: ["town"],
   zip: ["zipcode", "postalcode", "postcode"],
   property_type: ["type", "hometype"],
   beds: ["bedrooms", "bed", "br"],
   baths: ["bathrooms", "bath", "ba"],
-  sqft: ["squarefeet", "squarefootage", "livingarea", "size"],
+  sqft: ["squarefeet", "squarefootage", "livingarea"],
   year_built: ["built", "yearbuilt"],
   lot_sqft: ["lotsize", "lotsqft"],
   list_price: ["price", "listingprice", "askingprice", "listprice"],
@@ -32,7 +33,7 @@ const REQUIRED: Column[] = ["address", "city", "state", "list_price"];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export type ParsedRow = { row: number; raw: RawRow; misaligned: boolean };
+export type ParsedRow = { row: number; raw: RawRow; misaligned: boolean; fingerprint: string };
 export type ParsedFile = { rows: ParsedRow[]; columns: Set<Column>; ignored: string[] };
 
 export function parseCsv(text: string): ParsedFile {
@@ -40,8 +41,11 @@ export function parseCsv(text: string): ParsedFile {
     throw new ImportError("This looks like an Excel workbook. Save it as CSV and upload that file.");
   }
   const { data, errors } = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false });
-  if (errors.some((e) => e.type === "Quotes")) {
-    throw new ImportError("A quotation mark in this file is never closed, so its rows cannot be read safely.");
+  const badQuote = errors.find((e) => e.type === "Quotes");
+  if (badQuote) {
+    throw new ImportError(
+      `A quotation mark near row ${(badQuote.row ?? 0) + 1} is misplaced or never closed, so this file cannot be read safely.`,
+    );
   }
 
   const lines = data
@@ -68,8 +72,12 @@ export function parseCsv(text: string): ParsedFile {
     mapping.forEach((column, i) => {
       if (column) raw[column] = cells[i] ?? "";
     });
-    const extra = cells.slice(headers.length).some((c) => c.trim() !== "");
-    return { row, raw, misaligned: extra || cells.length < headers.length };
+    return {
+      row, raw,
+      // Even one spare blank cell can mean an unquoted comma pushed the values sideways.
+      misaligned: cells.length !== headers.length,
+      fingerprint: JSON.stringify(cells.map((c) => c.trim())),
+    };
   });
   const ignored = headers.filter((h, i) => mapping[i] === null && h.trim() !== "");
   return { rows, columns, ignored };
@@ -77,7 +85,7 @@ export function parseCsv(text: string): ParsedFile {
 
 /** Exact names win over aliases, and each column is used once. */
 function mapHeaders(headers: string[]): (Column | null)[] {
-  const known: Column[] = ["record_id", "id", ...FIELDS];
+  const known: Column[] = ["record_id", "id", "unit", ...FIELDS];
   const names = headers.map(squash);
   const result: (Column | null)[] = headers.map(() => null);
   const claim = (column: Column, candidates: string[]) => {

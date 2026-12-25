@@ -1,12 +1,14 @@
-import { editDistance } from "./normalize";
+import { cityOfZip, isKnownCity, similarKnownCity, zipFitsCity } from "./geography";
+import { editDistance, splitUnit } from "./normalize";
 import { LIMITS } from "./rules";
 import type { CleanRecord, Field, Issue, IssueCode } from "./types";
 
 export type Working = { row: number; clean: CleanRecord; issues: Issue[]; usable: boolean };
 
 /**
- * Corrects city typos using the file itself. "Kansas Cty" becomes "Kansas City" only when
- * the likely spelling is one letter away, much more common, in the same state, and the ZIP does not object.
+ * Corrects a city typo only with evidence: the record's own ZIP belongs to a city one letter away,
+ * or that spelling is far more common in the file and the ZIP does not object.
+ * A name that is a real city in that state is never changed.
  */
 export function correctCitySpelling(records: Working[]): void {
   const places = new Map<string, { city: string; state: string; count: number; zip3: Set<string> }>();
@@ -22,6 +24,7 @@ export function correctCitySpelling(records: Working[]): void {
   const { minCount, minRatio, minLength } = LIMITS.citySpelling;
   const corrections = new Map<string, string>();
   for (const [key, place] of places) {
+    if (isKnownCity(place.city, place.state)) continue;
     const matches = all.filter((other) =>
       other.state === place.state && other.city !== place.city && place.city.length >= minLength &&
       other.count >= minCount && other.count >= place.count * minRatio &&
@@ -31,15 +34,46 @@ export function correctCitySpelling(records: Working[]): void {
   }
 
   for (const { clean, issues } of records) {
-    const better = corrections.get(`${clean.city}|${clean.state}`);
-    if (!better || !clean.city) continue;
+    if (!clean.city || !clean.state || isKnownCity(clean.city, clean.state)) continue;
+    const zipCity = clean.zip && cityOfZip(clean.zip, clean.state);
+    const byZip = zipCity && clean.city.length >= minLength &&
+      editDistance(clean.city.toLowerCase(), zipCity.toLowerCase()) === 1 ? zipCity : null;
+    const better = byZip ?? corrections.get(`${clean.city}|${clean.state}`);
+    if (!better) {
+      const similar = clean.city.length >= minLength && similarKnownCity(clean.city, clean.state);
+      if (similar) {
+        issues.push({
+          code: "city_unrecognized", outcome: "review", field: "city", original: clean.city, value: null,
+          reason: `This may be a misspelling of ${similar}, but nothing else in the file confirms it.`,
+        });
+      }
+      continue;
+    }
     const formatted = issues.findIndex((i) => i.code === "city_format");
     const original = formatted >= 0 ? issues.splice(formatted, 1)[0].original : clean.city;
     issues.push({
       code: "city_spelling", outcome: "fixed", field: "city", original, value: better,
-      reason: `One letter away from ${better}, which is far more common in this file.`,
+      reason: byZip
+        ? `One letter away from ${better}, which is where ZIP ${clean.zip} is.`
+        : `One letter away from ${better}, which is far more common in this file.`,
     });
     clean.city = better;
+  }
+}
+
+/** A real ZIP from the wrong part of the state is dropped, because the city and ZIP cannot both be right. */
+export function checkZipAgainstCity(records: Working[]): void {
+  for (const { clean, issues } of records) {
+    const { zip, city, state } = clean;
+    if (!zip || !city || !state || zipFitsCity(zip, city, state)) continue;
+    const formatted = issues.findIndex((i) => i.code === "zip_format");
+    const original = formatted >= 0 ? issues.splice(formatted, 1)[0].original : zip;
+    const actual = cityOfZip(zip, state);
+    issues.push({
+      code: "zip_wrong_city", outcome: "review", field: "zip", original, value: null,
+      reason: actual ? `${zip} is in ${actual}, not ${city}.` : `${zip} is not near ${city}.`,
+    });
+    clean.zip = null;
   }
 }
 
@@ -58,6 +92,7 @@ export function groupByHome(records: Working[]): Map<string, Working[]> {
 
 const FILLABLE: Partial<Record<IssueCode, "zip" | "list_price" | "beds" | "baths" | "sqft">> = {
   zip_missing: "zip", zip_incomplete: "zip", zip_wrong_state: "zip",
+  zip_invalid: "zip", zip_wrong_city: "zip",
   price_missing: "list_price", price_implausible: "list_price",
   beds_missing: "beds", beds_implausible: "beds",
   baths_missing: "baths", baths_implausible: "baths",
@@ -70,9 +105,13 @@ const NAMES: Record<(typeof COMPARED)[number], string> = {
   year_built: "year built", property_type: "property type",
 };
 
-/** Compares records of one home: flags disagreements, then fills gaps the others agree on. */
+/**
+ * Compares records of one home: flags disagreements, then fills gaps the others agree on.
+ * If physical details disagree they may be separate units, so nothing is copied between them.
+ */
 export function reconcileHome(records: Working[]): void {
   if (records.length < 2) return;
+  let sameHome = true;
   const agreed = new Map<Field, { value: string | number; rows: number[] }>();
 
   for (const field of COMPARED) {
@@ -81,17 +120,20 @@ export function reconcileHome(records: Working[]): void {
     if (values.size === 1) {
       agreed.set(field, { value: [...values][0], rows: holders.map((r) => r.row) });
     } else if (values.size > 1) {
+      if (field !== "list_price") sameHome = false;
       const listed = [...values].map((v) => (field === "list_price" ? `$${v.toLocaleString("en-US")}` : v)).join(", ");
       for (const { clean, issues } of holders) {
         issues.push({
           code: field === "list_price" ? "price_conflict" : "detail_conflict",
           outcome: "review", field, original: String(clean[field]), value: null,
-          reason: `Records for this home disagree on ${NAMES[field]}: ${listed}.`,
+          reason: `Records at this address disagree on ${NAMES[field]}: ${listed}.` +
+            (field === "list_price" ? "" : " They may be separate units."),
         });
       }
     }
   }
 
+  if (!sameHome) return;
   for (const { clean, issues } of records) {
     for (const issue of issues) {
       const field = FILLABLE[issue.code];
@@ -109,19 +151,31 @@ export function reconcileHome(records: Working[]): void {
 
 /** Flags homes whose addresses are almost the same. They are never merged automatically. */
 export function flagPossibleDuplicates(homes: Map<string, Working[]>): void {
-  const buckets = new Map<string, { street: string; city: string | null; records: Working[] }[]>();
+  const buckets = new Map<string, { street: string; unit: string | null; city: string | null; records: Working[] }[]>();
   for (const records of homes.values()) {
     const { address, city, state } = records[0].clean;
-    const [number, ...street] = address!.toLowerCase().split(" ");
+    const parts = splitUnit(address!);
+    const [number, ...street] = parts.street.toLowerCase().split(" ");
     const key = `${number}|${state}`;
-    buckets.set(key, [...(buckets.get(key) ?? []), { street: street.join(" "), city, records }]);
+    buckets.set(key, [...(buckets.get(key) ?? []), { street: street.join(" "), unit: parts.unit, city, records }]);
   }
   for (const bucket of buckets.values()) {
+    for (const home of bucket.filter((h) => !h.unit)) {
+      const unit = bucket.find((h) => h.unit && h.street === home.street && h.city === home.city);
+      if (!unit) continue;
+      for (const { clean, issues } of home.records) {
+        issues.push({
+          code: "unit_missing", outcome: "review", field: "address", original: clean.address!, value: null,
+          reason: `Row ${unit.records[0].row} lists ${unit.unit} at this address, so this record may be missing its unit.`,
+        });
+      }
+    }
     for (let i = 0; i < bucket.length; i++) {
       for (let j = i + 1; j < bucket.length; j++) {
         const [a, b] = [bucket[i], bucket[j]];
         if (a.city && b.city && a.city.toLowerCase() !== b.city.toLowerCase()) continue;
-        if (!similarStreets(a.street, b.street)) continue;
+        const sameUnit = a.unit === b.unit; // Different units are different homes.
+        if (!(sameUnit && similarStreets(a.street, b.street)) && !unlabeledUnit(a, b) && !unlabeledUnit(b, a)) continue;
         for (const [from, to] of [[a, b], [b, a]]) {
           const other = to.records[0];
           for (const { clean, issues } of from.records) {
@@ -134,6 +188,11 @@ export function flagPossibleDuplicates(homes: Map<string, Working[]>): void {
       }
     }
   }
+}
+
+/** "10 Oak St 4B" may be "10 Oak St Unit 4B", but "10 County Rd 5" is a road, so only a person can say. */
+function unlabeledUnit(a: { street: string; unit: string | null }, b: { street: string; unit: string | null }): boolean {
+  return !a.unit && b.unit !== null && a.street === `${b.street} ${b.unit.split(" ")[1].toLowerCase()}`;
 }
 
 function similarStreets(a: string, b: string): boolean {
