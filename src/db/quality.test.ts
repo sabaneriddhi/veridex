@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import MapPage from "@/app/map/page";
 import QualityPage from "@/app/quality/page";
 import { measureQuality } from "@/engine/quality";
 import { COOKIE, createSession } from "@/server/access";
@@ -18,7 +19,7 @@ if (server && !["localhost", "127.0.0.1"].includes(new URL(server).hostname)) {
 }
 let cookie = "";
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ cookie }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }), notFound: () => { throw new Error("not found"); } }));
 vi.stubEnv("VERIDEX_PASSCODE", "a passcode only for tests");
 
 describe.skipIf(!server)("quality across saved imports", () => {
@@ -48,9 +49,15 @@ describe.skipIf(!server)("quality across saved imports", () => {
     return (await saveImport(getPool(), { filename, bytes: new TextEncoder().encode(text), text, importedBy: "Ana", today: "2026-12-25" })).id;
   };
   const page = async () => renderToStaticMarkup(await QualityPage());
+  /** What the server sends for the map, including the data behind it. */
+  const mapPage = async (search: { import?: string } = {}) => {
+    const element = await MapPage({ params: Promise.resolve({}), searchParams: Promise.resolve(search) });
+    return JSON.stringify(element, (key, value) => (key === "type" || key.startsWith("_") ? undefined : value)) + renderToStaticMarkup(element);
+  };
 
   it("compares sources and imports, hides names until unlocked, and leaves out rolled back files", async () => {
     expect(await page()).toContain("No files have been saved yet.");
+    expect(await mapPage()).toContain("No files have been saved yet");
     const a = await save("secret-a.csv", "1 Oak St,Tampa,FL,33602,250000,3,2,1500,County", "2 Oak St,Tampa,FL,33602,250000,3,2,1500,County");
     const b = await save("secret-b.csv", "1 Oak St,Tampa,FL,33602,260000,3,2,1500,Mls", "3 Oak St,Tampa,FL,,12,3,2,1500,Mls");
 
@@ -63,6 +70,18 @@ describe.skipIf(!server)("quality across saved imports", () => {
     expect(quality.Mls).toMatchObject({ records: 2, homes: 2, supplied: 15, withErrors: 1, disputedHomes: 1, openConflicts: 1 });
     expect(measureQuality(measured, () => "all")[0]).toMatchObject({ records: 4, homes: 3, openConflicts: 1 });
 
+    const lockedMap = await mapPage();
+    expect(lockedMap).toContain("ZIP 33602");
+    expect(lockedMap).toContain("3 homes"); // One is in both files.
+    for (const secret of ["Oak St", "secret-a", a, b, "Ana"]) expect(lockedMap).not.toContain(secret);
+    // Whoever has an import's link can already read its addresses.
+    const own = await mapPage({ import: a });
+    expect(own).toContain("Map of secret-a.csv");
+    expect(own).toContain("2 Oak St");
+    expect(own).not.toContain("3 Oak St");
+    await expect(mapPage({ import: "not-an-import" })).rejects.toThrow("not found");
+    await expect(mapPage({ import: randomUUID() })).rejects.toThrow("not found");
+
     const locked = await page();
     expect(locked).toContain("County");
     for (const secret of ["secret-a", a, b, "Ana"]) expect(locked).not.toContain(secret);
@@ -71,7 +90,13 @@ describe.skipIf(!server)("quality across saved imports", () => {
     expect(unlocked).toContain("secret-a.csv");
     expect(unlocked).toContain(`/imports/${b}`);
 
+    expect(await mapPage()).toContain("3 Oak St");
+
     await rollBackImport(getPool(), b, "Sam", "Wrong file");
+    expect(await mapPage()).not.toContain("3 Oak St");
+    const gone = await mapPage({ import: b });
+    expect(gone).toContain("rolled back");
+    expect(gone).not.toContain("3 Oak St");
     const after = await loadForQuality(getPool());
     expect(after.imports.map((i) => i.id)).toEqual([a]);
     expect(measureQuality(after.imports.map((i) => ({ records: i.preview.records, others: i.others }))))
