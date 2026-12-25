@@ -11,10 +11,16 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 3. **Decision:** One Next.js app in TypeScript. **Options:** Next.js alone; Python FastAPI plus a separate front end. **Why:** One language and one deployment leave more time for the rules.
 4. **Decision:** Vercel and Neon Postgres. **Options:** a single server with SQLite; separate back-end hosting; Vercel and Neon. **Why:** Data must survive a redeploy, and both have free plans.
 5. **Decision:** Turn off Next.js Cache Components. **Options:** keep the template default; render on request. **Why:** Import results and the review queue must never show stale decisions.
+6. **Decision:** Learn from the file instead of hardcoding answers. **Options:** a list of known typos and date formats; evidence in each file. **Why:** The system may be run on unseen data. Date order comes from dates that can only be read one way. A city typo is corrected only when a spelling one letter away is far more common in the same state and the ZIP does not contradict it.
+7. **Decision:** Fill a gap only when every other record of that home agrees. **Options:** estimate from similar homes; take the first value; require agreement. **Why:** A guess that looks like a fact is worse than a visible gap.
+8. **Decision:** Drop a value we do not believe instead of showing it with a warning. **Options:** keep and flag; drop and flag. **Why:** A $12 price must never reach a report. The original stays visible in the record's list of changes.
 
 ## Assumptions
 
 - Dates with dashes are day-first and dates with slashes are month-first. Every unambiguous date in the file fits this. 39 dates could be read either way.
+- A price under $10,000, over $20 million, made only of nines (seven or more), or far from the estimated value is not believable. Square footage must be 300 to 20,000. These limits are judgment calls and live in `src/engine/rules.ts`.
+- Missing year built, lot size, property type, status or listing date does not send a record to review. Location, price, beds, baths and square footage do.
+- "In the future" is judged by today's date in US Eastern time, so the three future-dated listings will stop being flagged as those days pass.
 
 ## What broke
 

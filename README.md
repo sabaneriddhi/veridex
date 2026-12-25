@@ -15,16 +15,34 @@ The same house arrives from five sources with different prices, misspelled citie
 Built in milestones. Each one is tested before the next starts.
 
 - [x] Project setup, health check, tests, CI and first deployment
-- [ ] Rules engine: normalize, validate, match, merge
-- [ ] Database, CSV import and preview
+- [x] Rules engine: normalize, validate, match, and fill gaps from duplicates
+- [x] CSV upload and preview (nothing is saved yet)
+- [ ] Database, saved imports, and one trusted record per home
 - [ ] Results screen with quality by source
 - [ ] Review queue and record history
 - [ ] Export and import rollback
 - [ ] Mobile check and unseen-data tests
 
+## Try it
+
+Open the live URL and choose **Try the sample file**, or upload your own CSV. The preview shows what was fixed, what was filled from a duplicate, and what a person still has to decide. Open any record to see each change and the reason for it.
+
+Files need address, city, state and price columns. Common alternative names such as "Zip Code" or "Bedrooms" are recognized. The limit is 3,000 records or 2 MB.
+
 ## Architecture
 
-Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rules engine will be plain functions with no database or UI code, so it can be tested alone.
+Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rules engine is plain functions with no database or UI code, so it can be tested alone.
+
+| Path | What it does |
+| --- | --- |
+| `src/engine/parse.ts` | Reads the CSV and maps column names |
+| `src/engine/normalize.ts` | Standardizes addresses, cities, ZIPs, numbers and dates |
+| `src/engine/validate.ts` | Checks one record on its own |
+| `src/engine/match.ts` | Finds duplicates and compares records of the same home |
+| `src/engine/rules.ts` | Every threshold, in one place |
+| `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
+| `src/app/api/imports/preview` | Upload endpoint |
+| `src/components` | Upload and preview screens |
 
 ## Running locally
 
@@ -46,6 +64,8 @@ npm test
 npm run lint
 npm run typecheck
 ```
+
+The tests cover each cleaning rule, duplicate matching, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
 
 ## Data
 
