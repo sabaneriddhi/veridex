@@ -111,7 +111,7 @@ describe("what the passcode protects", () => {
   });
 
   it("covers every route that can write, including ones added later", () => {
-    const open = ["src/app/api/imports/preview/route.ts", "src/app/api/session/route.ts"]; // Neither one stores anything.
+    const open = ["src/app/api/imports/preview/route.ts", "src/app/api/session/route.ts", "src/app/api/ask/route.ts"]; // None of them stores anything.
     const routes = globSync("src/app/**/route.ts").map((f) => f.replaceAll("\\", "/"));
     expect(routes.length).toBeGreaterThan(4);
     for (const file of routes.filter((f) => !open.includes(f))) {
@@ -119,5 +119,13 @@ describe("what the passcode protects", () => {
       for (const handler of handlers) expect(handler, file).toMatch(/^\w+\([^\n]*\n {2}const refusal = refuseWithoutAccess\(request\);\n {2}if \(refusal\) return refusal;/);
     }
     for (const file of globSync("src/**/*.{ts,tsx}")) expect(readFileSync(file, "utf8"), file).not.toMatch(/^\s*["']use server["']/m);
+  });
+
+  it("gives the assistant nothing that can write", () => {
+    const [route, gemini, engine] = ["src/app/api/ask/route.ts", "src/server/gemini.ts", "src/engine/ask.ts"].map((f) => readFileSync(f, "utf8"));
+    const fromDatabase = [...route.matchAll(/import \{([^}]*)\} from "@\/db\//g)].flatMap((m) => m[1].split(",").map((n) => n.trim()));
+    expect(fromDatabase).toEqual(["getPool", "loadImport", "type SavedImport", "loadForQuality"]);
+    expect(route).not.toMatch(/\.(query|connect)\(/);
+    for (const code of [gemini, engine]) expect(code).not.toMatch(/@\/db\/|from "pg"|\.query\(/);
   });
 });

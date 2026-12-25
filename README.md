@@ -27,6 +27,7 @@ Built in milestones. Each one is tested before the next starts.
 - [x] CSV export of trusted records
 - [x] Unseen-data tests
 - [x] Mobile check
+- [x] Ask Veridex, a read-only assistant
 
 ## Try it
 
@@ -54,6 +55,8 @@ Answering a question gives its points back. The score is worked out when a page 
 **Map** at the top of the site shows every saved home, colored by its trust score. Filter by score, by city or to unresolved homes only. Choose a marker to see the homes there, their scores and what is still unresolved. The files have no coordinates, and Veridex does not guess any: a home is shown at the official center of its ZIP, or of its city if the ZIP is unknown or only serves PO boxes. A home with neither is listed below the map with the reason. Addresses appear on this map only after unlocking. **See on a map** on a saved import shows just that import, with addresses, to anyone who has its link.
 
 A saved import offers two CSV downloads: its trusted homes, or all of its homes with undecided values left blank and named in the last column. Both include reviewers' corrections and leave out anything from rolled back files.
+
+**Ask Veridex**, at the bottom right of every page, answers questions about homes, trust scores, sources and review decisions, and remembers the conversation until the page is reloaded. On an import it answers from that import, and elsewhere from all saved ones. It follows the same privacy rule as the map: until the site is unlocked, it is not given addresses, prices or other details of single homes. Under an answer are links to the homes it names, so it can be checked. It cannot change anything.
 
 A wrong or outdated file can be rolled back from its page, with a name and a reason. Its values stop counting everywhere, but the file, its records and its decisions are kept. A rollback cannot be undone, though the same file can be imported again.
 
@@ -92,6 +95,10 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/server/places.ts` | Looks up ZIP and city centers in `data/geo` |
 | `scripts/build-geo.mjs` | Makes `data/geo` from free US Census files |
 | `src/app/api/imports/[id]/export` | Downloads an import's homes as CSV |
+| `src/engine/ask.ts` | What Ask Veridex may know, and the lookups it can make |
+| `src/server/gemini.ts` | Talks to Gemini, and turns its errors into ones a reader can act on |
+| `src/app/api/ask` | Answers a question |
+| `src/components/ask-veridex.tsx` | The chat |
 | `src/db/rollback.ts` | Rolls back an import, and asks about conflicts it leaves behind |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
 | `src/db/imports.ts` | Saves an import in one transaction, and reads it back |
@@ -120,6 +127,23 @@ One shared passcode, `VERIDEX_PASSCODE`, protects every route that writes. It is
 - If the passcode is missing or under 16 characters, the site is read-only. Vercel preview deployments have none, because they share the live database.
 - To change it, update the variable in Vercel (**Settings → Environment Variables**) and redeploy. Everyone is signed out.
 - Ten wrong guesses from one address are followed by a ten-minute wait. Each server counts on its own, so a long random passcode is what keeps the site safe: `openssl rand -base64 24`.
+
+### Ask Veridex
+
+Answers come from Google's `gemini-3.8-flash`, through the official `@google/genai` SDK. If it is busy or out of quota, `gemini-3.5-flash-lite` is tried once. Both can be used free of charge.
+
+1. The server loads the saved imports and works out homes, scores and source metrics with the same code as the pages.
+2. Gemini gets the totals, the scoring rules from `src/engine/rules.ts`, and three lookups: find homes, open one home, and list review decisions.
+3. The lookups search that copy in memory. There is no lookup that writes, and Gemini has no access to the database, so the chat is read-only whatever it is asked.
+
+The key, `GEMINI_API_KEY`, is read only on the server. To set it up, create a key at https://aistudio.google.com/apikey, then:
+
+- **Locally:** add the line `GEMINI_API_KEY=` followed by the key to `.env.local`, and restart `npm run dev`.
+- **On Vercel:** add it in **Settings → Environment Variables** for Production, as a sensitive variable, and redeploy.
+
+Without a key, the chat says it is not set up, and everything else works.
+
+On the free tier, Google may use what is sent to improve its products, and people may read it. Reviewers' and uploaders' names, review notes and original files are never sent. Addresses and prices are, once the reader may see them, so use a paid key before saving real listings that should stay private.
 
 ### Database
 
@@ -185,6 +209,7 @@ To connect the database, you need these variables in `.env.local`, which git ign
 | `DATABASE_URL` | The app (pooled connection) |
 | `DATABASE_URL_UNPOOLED` | Database migrations (direct connection) |
 | `VERIDEX_PASSCODE` | Unlocks saving and decisions (at least 16 characters) |
+| `GEMINI_API_KEY` | Ask Veridex (optional) |
 
 With access to the Vercel project, run:
 
@@ -231,6 +256,7 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
 - A home's trust score says how complete, consistent and settled its record is, not that it is true. One tidy record that nothing contradicts scores high, even if it is wrong.
 - The points in both trust scores are a judgment call, and live in `src/engine/rules.ts`. A source's score measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
+- Ask Veridex can still word something wrongly, so check an answer against the page it links to. The free tier has a daily limit shared by all visitors, and one visitor can use up a good part of it.
 - The map is only as exact as a ZIP or a city. Homes that share one share a marker.
 - The map's background comes from OpenFreeMap, a free service with no key and no uptime promise. Without it, the markers and the table of cities still work. It sees which area a visitor looks at, but is never sent an address or a score.
 - The map and the data quality page cover the newest imports, up to 10,000 records, and says when older ones are left out.

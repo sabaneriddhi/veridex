@@ -6,6 +6,7 @@ import { LIMITS } from "@/engine/rules";
 import { scoreHome, type PropertyScore, type ScorePart } from "@/engine/score";
 import { formatValue, isPlace, trustedHomes, type OtherRecord, type TrustedField, type TrustedHome } from "@/engine/trust";
 import type { PreviewRecord } from "@/engine/types";
+import { AskAboutHome } from "./ask-veridex";
 import { FIELD_NAMES } from "./record-item";
 import { BANDS, Chevron, ScoreTile } from "./score";
 
@@ -65,7 +66,7 @@ export function TrustedHomes({ records, others, importId, quality }: Props) {
         <p className="mt-4 text-muted">No homes in this group.</p>
       ) : (
         <ul className="card mt-4 overflow-hidden">
-          {visible.slice(0, shown).map((home) => <HomeItem key={home.row} home={home} trust={scoreHome(home, sourceScores)} />)}
+          {visible.slice(0, shown).map((home) => <HomeItem key={home.row} home={home} trust={scoreHome(home, sourceScores)} saved={importId !== undefined} />)}
         </ul>
       )}
       {visible.length > shown && (
@@ -123,7 +124,7 @@ function ScoreBreakdown({ trust }: { trust: PropertyScore }) {
   );
 }
 
-function HomeItem({ home, trust }: { home: TrustedHome; trust: PropertyScore }) {
+function HomeItem({ home, trust, saved }: { home: TrustedHome; trust: PropertyScore; saved: boolean }) {
   const open = home.fields.filter((f) => f.state === "review");
   const price = home.fields.find((f) => f.field === "list_price")!;
   const undecided = new Set([
@@ -149,7 +150,10 @@ function HomeItem({ home, trust }: { home: TrustedHome; trust: PropertyScore }) 
         </summary>
         <div className="border-t border-line bg-background px-4 pt-3 pb-4 text-sm sm:px-5 sm:pt-5">
           <ScoreBreakdown trust={trust} />
-          <p className="mt-3 text-muted">Sources: {home.sources.join(", ")}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
+            <p className="text-muted">Sources: {home.sources.join(", ")}</p>
+            {saved && <AskAboutHome address={home.address} place={home.place} />}
+          </div>
           {home.questions.length > 0 && (
             <ul className="note mt-3 space-y-1">{home.questions.map((q) => <li key={q}>{q}</li>)}</ul>
           )}

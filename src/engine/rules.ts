@@ -36,6 +36,8 @@ export const LIMITS = {
     unrated: 7,
     bands: { high: 90, fair: 70 },
   },
+  /** How much the assistant is told at once: homes in one lookup, records of one home, cities, imports, and links under an answer. */
+  ask: { homes: 20, records: 10, cities: 30, imports: 10, links: 5 },
 } as const;
 
 export const ISSUE_LABELS: Record<IssueCode, string> = {

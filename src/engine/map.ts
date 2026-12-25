@@ -1,9 +1,7 @@
-import { homeKey } from "./match";
 import { normalizeCity, placeKey } from "./normalize";
-import { measureQuality } from "./quality";
-import { scoreHome, type PropertyScore } from "./score";
-import { trustedHomes, type OtherRecord, type QuestionField, type TrustedFieldName, type TrustedHome } from "./trust";
-import type { PreviewRecord } from "./types";
+import { savedHomes, type SavedRecords } from "./saved-homes";
+import type { PropertyScore } from "./score";
+import type { QuestionField, TrustedFieldName, TrustedHome } from "./trust";
 
 export type Band = PropertyScore["band"];
 /** Official centers of ZIP areas and cities. */
@@ -34,42 +32,26 @@ export type HomeMap = {
   unplaced: { reason: string; homes: number }[];
 };
 
-type Source = { id: string; records: PreviewRecord[]; others?: OtherRecord[] };
-
-/**
- * Puts every home on the map once. Imports come newest first, and a home in several is taken from the
- * newest, so its score matches that import's page.
- */
-export function mapHomes(imports: Source[], places: Places, showPrivate: boolean): HomeMap {
-  const seen = new Set<string>();
+/** Puts every saved home on the map once. */
+export function mapHomes(imports: SavedRecords[], places: Places, showPrivate: boolean): HomeMap {
   const spots = new Map<string, Spot>();
   const unplaced = new Map<string, number>();
   const homes: MapHome[] = [];
-  let id = 0;
-  for (const { id: importId, records, others } of imports) {
-    const sourceScores = new Map(measureQuality([{ records, others }]).map((q) => [q.key, q.score]));
-    const cleanOf = new Map(records.map((r) => [r.row, r.clean]));
-    for (const home of trustedHomes(records, others)) {
-      // Without a full location, nothing says it is the same home as one in another file.
-      const key = homeKey(cleanOf.get(home.row)!) ?? `${importId}|${home.row}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const spot = spotOf(home, places);
-      if (typeof spot === "string") {
-        unplaced.set(spot, (unplaced.get(spot) ?? 0) + 1);
-        continue;
-      }
-      spots.set(spot.key, spot);
-      const { score, band } = scoreHome(home, sourceScores);
-      homes.push({
-        id: id++, score, band, spot: spot.key, place: home.place || "City not known",
-        address: showPrivate ? home.address : null,
-        importId: showPrivate ? importId : null,
-        facts: showPrivate ? factsOf(home) : null,
-        // A reason can quote another home's address.
-        issues: home.open.map((q) => ({ field: q.field, reason: showPrivate ? q.reasons.join(" ") : null })),
-      });
+  for (const { home, trust: { score, band }, importId } of savedHomes(imports)) {
+    const spot = spotOf(home, places);
+    if (typeof spot === "string") {
+      unplaced.set(spot, (unplaced.get(spot) ?? 0) + 1);
+      continue;
     }
+    spots.set(spot.key, spot);
+    homes.push({
+      id: homes.length, score, band, spot: spot.key, place: home.place || "City not known",
+      address: showPrivate ? home.address : null,
+      importId: showPrivate ? importId : null,
+      facts: showPrivate ? factsOf(home) : null,
+      // A reason can quote another home's address.
+      issues: home.open.map((q) => ({ field: q.field, reason: showPrivate ? q.reasons.join(" ") : null })),
+    });
   }
   return { homes, spots: [...spots.values()], unplaced: [...unplaced].map(([reason, n]) => ({ reason, homes: n })) };
 }

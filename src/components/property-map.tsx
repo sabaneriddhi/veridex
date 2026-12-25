@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { boundsOf, markersAt, type Band, type MapHome, type Marker, type Spot } from "@/engine/map";
 import { formatValue } from "@/engine/trust";
 import mapStyle from "./map-style.json";
+import { AskAboutHome } from "./ask-veridex";
 import { FIELD_NAMES } from "./record-item";
 import { BAND_ORDER, BANDS, Chevron, ScoreTile } from "./score";
 
@@ -303,6 +304,7 @@ function HomeCard({ home, spot }: { home: MapHome; spot: Spot }) {
           </Link>
         )}
       </div>
+      {home.address && <AskAboutHome address={home.address} place={home.place} />}
     </li>
   );
 }

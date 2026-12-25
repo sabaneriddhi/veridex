@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
+import { AskVeridex } from "@/components/ask-veridex";
 import { SiteNav } from "@/components/site-nav";
 import "./globals.css";
 
@@ -20,8 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* The map uses more of a wide screen than text can. */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 has-data-wide:max-w-[100rem] sm:px-8 sm:py-14 sm:has-data-wide:py-8">{children}</main>
         <footer className="border-t border-line">
-          <p className="mx-auto max-w-[100rem] px-4 py-6 text-sm text-muted sm:px-8">Veridex. Property records people can trust.</p>
+          <p className="mx-auto max-w-[100rem] px-4 pt-6 pb-24 text-sm text-muted sm:px-8">Veridex. Property records people can trust.</p>
         </footer>
+        <AskVeridex />
       </body>
     </html>
   );
