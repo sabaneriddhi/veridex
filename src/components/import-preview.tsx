@@ -16,9 +16,9 @@ const STATUSES: { status: RecordStatus; label: string; tone: string }[] = [
 
 const many = (n: number, one: string, other: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : other}`;
 
-type Props = { name: string; preview: Preview; note: string; action: ReactNode; others?: OtherRecord[]; hideHomes?: boolean; children?: ReactNode };
+type Props = { name: string; preview: Preview; note: string; action: ReactNode; others?: OtherRecord[]; hideHomes?: boolean; importId?: string; children?: ReactNode };
 
-export function ImportPreview({ name, preview, note, action, others, hideHomes, children }: Props) {
+export function ImportPreview({ name, preview, note, action, others, hideHomes, importId, children }: Props) {
   const { totals, issues, notices, records } = preview;
   const [status, setStatus] = useState<RecordStatus | null>(totals.review > 0 ? "review" : null);
   const [code, setCode] = useState<IssueCode | null>(null);
@@ -83,7 +83,7 @@ export function ImportPreview({ name, preview, note, action, others, hideHomes, 
         </ul>
       )}
 
-      {!hideHomes && <TrustedHomes records={records} others={others} />}
+      {!hideHomes && <TrustedHomes records={records} others={others} importId={importId} />}
 
       {issues.length > 0 && (
         <section className="mt-10">

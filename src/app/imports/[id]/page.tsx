@@ -28,6 +28,7 @@ export default async function SavedImportPage({ params }: PageProps<"/imports/[i
       name={saved.filename}
       preview={saved.preview}
       others={saved.others}
+      importId={id}
       hideHomes={rolledBack !== null}
       note={`Saved by ${saved.importedBy} on ${WHEN.format(saved.importedAt)} Eastern.`}
       action={

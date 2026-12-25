@@ -23,7 +23,7 @@ Built in milestones. Each one is tested before the next starts.
 - [ ] Results screen with quality by source
 - [x] Review screen and decision history
 - [x] Import rollback
-- [ ] Export
+- [x] CSV export of trusted records
 - [ ] Mobile check and unseen-data tests
 
 ## Try it
@@ -35,6 +35,8 @@ Anyone can check files and read saved imports. Saving and deciding need the team
 Nothing is saved until you unlock the page, enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts, so names are not checked, and anyone with the link can read the import. Do not save files with private data.
 
 On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
+
+A saved import offers two CSV downloads: its trusted homes, or all of its homes with undecided values left blank and named in the last column. Both include reviewers' corrections and leave out anything from rolled back files.
 
 A wrong or outdated file can be rolled back from its page, with a name and a reason. Its values stop counting everywhere, but the file, its records and its decisions are kept. A rollback cannot be undone, though the same file can be imported again.
 
@@ -52,6 +54,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/match.ts` | Finds duplicates and compares records of the same home |
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/trust.ts` | Chooses the trusted value for each home, or asks a person |
+| `src/engine/export.ts` | Writes homes as CSV |
 | `src/engine/decision.ts` | Checks a value typed by a reviewer |
 | `src/engine/rules.ts` | Every threshold, in one place |
 | `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
@@ -63,6 +66,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/app/imports/[id]/review` | The review screen |
 | `src/app/api/imports/[id]/decisions` | Saves a reviewer's decision |
 | `src/app/api/imports/[id]/rollback` | Rolls back an import |
+| `src/app/api/imports/[id]/export` | Downloads an import's homes as CSV |
 | `src/db/rollback.ts` | Rolls back an import, and asks about conflicts it leaves behind |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
 | `src/db/imports.ts` | Saves an import in one transaction, and reads it back |
@@ -198,6 +202,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first, until the first is rolled back.
+- Excel drops the first zero of ZIP codes such as 01234 when it opens a CSV directly. The file itself is correct: import it as text to keep them.
+- In an export, text that starts like a formula gets a leading apostrophe, so a spreadsheet does not run it.
 - Decisions belong to the import they were made in. Rolling it back can bring a question back in another import.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.
 

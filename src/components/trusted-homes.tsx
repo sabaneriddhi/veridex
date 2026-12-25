@@ -13,7 +13,9 @@ const FILTERS: { status: Filter; label: string }[] = [
   { status: "trusted", label: "Trusted" },
 ];
 
-export function TrustedHomes({ records, others }: { records: PreviewRecord[]; others?: OtherRecord[] }) {
+type Props = { records: PreviewRecord[]; others?: OtherRecord[]; /** Only once saved. */ importId?: string };
+
+export function TrustedHomes({ records, others, importId }: Props) {
   const homes = useMemo(() => trustedHomes(records, others), [records, others]);
   const count = (status: Filter) => homes.filter((h) => h.status === status).length;
   const [filter, setFilter] = useState<Filter>(() => (count("review") > 0 ? "review" : "trusted"));
@@ -28,6 +30,21 @@ export function TrustedHomes({ records, others }: { records: PreviewRecord[]; ot
         Records of the same home are combined. A value is used only when the records agree, or when it comes from the most
         recent listing. Anything else waits for a person.
       </p>
+      {importId && (
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {/* Plain links, because these are files rather than pages. */}
+          {count("trusted") > 0 && (
+            <a href={`/api/imports/${importId}/export`} className="py-1 font-medium text-accent underline underline-offset-4">
+              Download trusted homes ({count("trusted").toLocaleString("en-US")}, CSV)
+            </a>
+          )}
+          {count("review") > 0 && (
+            <a href={`/api/imports/${importId}/export?homes=all`} className="py-1 font-medium text-accent underline underline-offset-4">
+              Download all homes ({homes.length.toLocaleString("en-US")}, CSV, undecided values left blank)
+            </a>
+          )}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         {FILTERS.map(({ status, label }) => (
           <button

@@ -20,7 +20,7 @@ const ALIASES: Partial<Record<Column, string[]>> = {
   baths: ["bathrooms", "bath", "ba"],
   sqft: ["squarefeet", "squarefootage", "livingarea"],
   year_built: ["built", "yearbuilt"],
-  lot_sqft: ["lotsize", "lotsqft"],
+  lot_sqft: ["lotsize", "lotsqft", "lotsizesqft"],
   list_price: ["price", "listingprice", "askingprice", "listprice"],
   arv_estimate: ["arv"],
   repair_estimate: ["repairs", "repaircost"],
@@ -28,6 +28,7 @@ const ALIASES: Partial<Record<Column, string[]>> = {
   days_listed: ["daysonmarket", "dom"],
   listed_date: ["listdate", "datelisted", "listingdate"],
   source: ["datasource", "feed"],
+  status: ["listingstatus"],
 };
 const REQUIRED: Column[] = ["address", "city", "state", "list_price"];
 

@@ -30,6 +30,8 @@ export type TrustedField = {
   /** Null unless the value is trusted. */
   value: Value | null;
   state: "trusted" | "review" | "unknown";
+  /** Whether a person's decision is what settled it. */
+  decided?: true;
   reason: string;
   /** What the records say, when they do not all agree. Best supported first. */
   options: { value: Value; sources: string[] }[];
@@ -38,6 +40,8 @@ export type TrustedHome = {
   /** First row of this home in the file. */
   row: number;
   address: string;
+  city: string | null;
+  state: string | null;
   place: string;
   records: number;
   sources: string[];
@@ -199,7 +203,7 @@ function trustHome(row: number, records: Evidence[]): TrustedHome {
   const { open, decided } = questionsAbout(home, records, conflicts);
   const questions = open.filter((q) => isPlace(q.field)).flatMap((q) => q.reasons);
   return {
-    ...home, open, decided,
+    ...home, city, state, open, decided,
     records: records.length,
     sources: sourcesOf(records),
     status: open.length > 0 || fields.some((f) => f.state === "review") ? "review" : "trusted",
@@ -275,7 +279,7 @@ function trustField(field: TrustedFieldName, records: Evidence[], conflicts: Con
   if (decision && (conflict || values.length === 0 || field === "list_price" || isFact(field))) {
     const value = decidedValue(field, decision);
     const why = `${value === null ? "Left unknown" : "Decided"} by ${decision.by} on ${formatDay(decision.at)}.${decision.note ? ` ${decision.note}` : ""}`;
-    return result(value === null ? "unknown" : "trusted", value, why);
+    return { ...result(value === null ? "unknown" : "trusted", value, why), decided: true };
   }
   if (values.length === 0) {
     const open = records.flatMap((r) => r.issues).find((i) => i.field === field && isOpen(i));

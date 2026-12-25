@@ -31,6 +31,7 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 23. **Decision:** Protect writing with one shared passcode and leave reading public. **Options:** accounts; a passcode for the whole site; a passcode for writing. **Why:** The demo has to open without signing in, but strangers must not be able to put homes in doubt. Accounts would take longer than the build window allows.
 24. **Decision:** Turn writing off when no passcode is set. **Options:** allow writing; turn it off. **Why:** A missing setting should never open the database to everyone.
 25. **Decision:** After a rollback, check the affected homes for conflicts nobody was asked about. **Options:** leave the queue alone; check again. **Why:** A repeated value is asked about once. If the import that carried the question is rolled back, the disagreement could remain with no question left to answer.
+26. **Decision:** Export only settled homes by default, and leave undecided values blank in the full export. **Options:** export the best guess; leave undecided homes out; blank and labelled. **Why:** Once a value is in someone's spreadsheet, nobody can see that it was in doubt.
 
 ## Assumptions
 
