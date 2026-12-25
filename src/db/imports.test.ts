@@ -6,6 +6,7 @@ import { POST } from "@/app/api/imports/route";
 import { usToday } from "@/app/api/imports/upload";
 import { analyzeCsv } from "@/engine/analyze";
 import { parseCsv } from "@/engine/parse";
+import { trustedHomes } from "@/engine/trust";
 import { migrate } from "../../scripts/migrate.mjs";
 import { getPool } from "./client";
 import { loadImport } from "./imports";
@@ -152,6 +153,48 @@ describe.skipIf(!server)("saved imports", () => {
       const { preview } = (await loadImport(getPool(), id))!;
       expect(preview.records.map((r) => [r.recordId, r.duplicateRows])).toEqual([[recordId, []]]);
     }
+  });
+
+  it("sends a contradiction between files to review, and changes nothing already saved", async () => {
+    const row = (id: string, price: number, status: string, date: string) => `${id},50 Oak St,Dallas,TX,75236,${price},3,2,1500,${id},,${status},${date}`;
+    const text = (...rows: string[]) => [`${HEADER},status,listed_date`, ...rows].join("\n");
+    const queue = async (id: string) =>
+      (await db.query("select code, field, original_value from review_queue where import_id = $1", [id])).rows;
+    const homeOf = async (id: string) => {
+      const { preview, others } = (await loadImport(getPool(), id))!;
+      const [home] = trustedHomes(preview.records, others);
+      return { records: home.records, price: home.fields[0].value, status: home.fields.find((f) => f.field === "status")!.value };
+    };
+    const a = await saved(text(row("A", 200000, "Active", "2026-05-01")));
+    const original = (await loadImport(getPool(), a))!.preview;
+    expect(await homeOf(a)).toEqual({ records: 1, price: 200000, status: "Active" });
+
+    const b = await saved(text(row("B", 200000, "Sold", "2026-07-01"))); // Agrees on price, and is newer.
+    expect(await queue(b)).toEqual([]);
+    expect(await homeOf(a)).toEqual({ records: 2, price: 200000, status: "Sold" });
+
+    const c = await saved(text(row("C", 180000, "Sold", "2026-06-01")));
+    expect(await queue(c)).toEqual([{ code: "price_conflict", field: "list_price", original_value: "180000" }]);
+    expect((await loadImport(getPool(), c))!.preview.totals).toMatchObject({ review: 1 });
+    for (const id of [a, b, c]) expect(await homeOf(id)).toEqual({ records: 3, price: null, status: "Sold" });
+    expect((await loadImport(getPool(), a))!.preview).toEqual(original);
+
+    await db.query("update imports set status = \u0027rolled_back\u0027, rolled_back_by = \u0027Sam\u0027, rolled_back_at = now() where id = $1", [c]);
+    expect(await homeOf(a)).toEqual({ records: 2, price: 200000, status: "Sold" });
+  });
+
+  it("notices a contradiction even when both files are saved at the same moment", async () => {
+    const results = await Promise.all([200000, 180000].map((price) => saved(file(`R1,60 Oak St,Dallas,TX,75236,${price},3,2,1500,S${price},`))));
+    const { rows } = await db.query("select code from review_queue where import_id = any($1)", [results]);
+    expect(rows).toEqual([{ code: "price_conflict" }]);
+  });
+
+  it("does not say which import another record came from", async () => {
+    const id = await saved(file("R1,60 Oak St,Dallas,TX,75236,,3,2,1500,X,"), "Private Person", "private.csv");
+    const { rows: [other] } = await db.query("select id from imports where id <> $1 order by imported_at desc limit 1", [id]);
+    const text = JSON.stringify((await loadImport(getPool(), other.id))!.others);
+    expect(text).toContain("60 Oak St");
+    expect(text).not.toMatch(new RegExp(`Private Person|private.csv|${id}`));
   });
 
   it("stores nothing when saving fails partway", async () => {

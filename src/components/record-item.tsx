@@ -14,7 +14,7 @@ const OUTCOME: Record<Outcome, { label: string; tone: string }> = {
 };
 const ORDER: Outcome[] = ["rejected", "review", "filled", "fixed"];
 
-const FIELD_NAMES: Record<Field | "row", string> = {
+export const FIELD_NAMES: Record<Field | "row", string> = {
   address: "Address", city: "City", state: "State", zip: "ZIP", property_type: "Property type",
   beds: "Beds", baths: "Baths", sqft: "Square footage", year_built: "Year built", lot_sqft: "Lot size",
   list_price: "Price", arv_estimate: "After-repair value (estimate)", repair_estimate: "Repair cost (estimate)",

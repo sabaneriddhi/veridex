@@ -22,6 +22,9 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 14. **Decision:** Run migrations by hand, naming the target database. **Options:** run on deploy; run by hand. **Why:** The first version ran them in the production build, so any push could change live data. Now a person has to choose to. The cost is remembering to migrate before deploying code that needs it.
 15. **Decision:** Analyze the file again when it is saved. **Options:** store the preview the browser sends back; analyze on the server. **Why:** A browser can send anything. The saved result comes from the file itself, and all of it is stored or none of it.
 16. **Decision:** Open saved imports by link, with no public list. **Options:** list every import; link only. **Why:** There are no accounts yet, so a list would show everyone's files to anyone who visits.
+17. **Decision:** Work out the trusted record when it is shown. **Options:** store it in its own table; derive it. **Why:** A stored copy can fall out of step with the records behind it. A derived one also undoes itself when an import is rolled back.
+18. **Decision:** Never choose between two prices, even when most sources agree. **Options:** majority wins; county wins; ask a person. **Why:** Only three homes in the sample disagree, one of them a tie. That is too little evidence for a rule, and price matters most. The better supported price is shown as a hint.
+19. **Decision:** Let the most recent listing decide status, dates and estimates. **Options:** treat every difference as a conflict; newest wins. **Why:** These change over time, so a difference is expected. All 30 duplicated homes have different listing dates, and asking about each would bury the real conflicts.
 
 ## Assumptions
 

@@ -1,6 +1,7 @@
 import { cityOfZip, isKnownCity, similarKnownCity, zipFitsCity } from "./geography";
 import { editDistance, splitUnit } from "./normalize";
 import { LIMITS } from "./rules";
+import { conflictIssue, findConflicts, mayBeSeparateUnits } from "./trust";
 import type { CleanRecord, Field, Issue, IssueCode } from "./types";
 
 export type Working = { row: number; clean: CleanRecord; issues: Issue[]; usable: boolean };
@@ -102,12 +103,6 @@ const FILLABLE: Partial<Record<IssueCode, "zip" | "list_price" | "beds" | "baths
   baths_missing: "baths", baths_implausible: "baths",
   sqft_missing: "sqft", sqft_implausible: "sqft",
 };
-const COMPARED = ["zip", "list_price", "beds", "baths", "sqft", "year_built", "property_type"] as const;
-
-const NAMES: Record<(typeof COMPARED)[number], string> = {
-  zip: "ZIP", list_price: "price", beds: "bedrooms", baths: "bathrooms", sqft: "square footage",
-  year_built: "year built", property_type: "property type",
-};
 
 /**
  * Compares records of one home: flags disagreements, then fills gaps the others agree on.
@@ -115,26 +110,19 @@ const NAMES: Record<(typeof COMPARED)[number], string> = {
  */
 export function reconcileHome(records: Working[]): void {
   if (records.length < 2) return;
-  let sameHome = true;
+  const conflicts = findConflicts(records);
+  for (const conflict of conflicts) {
+    for (const { clean, issues } of records) {
+      const value = clean[conflict.field];
+      if (value !== null) issues.push(conflictIssue(conflict, value, "Records at this address"));
+    }
+  }
+  const sameHome = !mayBeSeparateUnits(conflicts);
   const agreed = new Map<Field, { value: string | number; rows: number[] }>();
-
-  for (const field of COMPARED) {
+  for (const field of new Set(Object.values(FILLABLE))) {
     const holders = records.filter((r) => r.clean[field] !== null);
     const values = new Set(holders.map((r) => r.clean[field]!));
-    if (values.size === 1) {
-      agreed.set(field, { value: [...values][0], rows: holders.map((r) => r.row) });
-    } else if (values.size > 1) {
-      if (field !== "list_price") sameHome = false;
-      const listed = [...values].map((v) => (field === "list_price" ? `$${v.toLocaleString("en-US")}` : v)).join(", ");
-      for (const { clean, issues } of holders) {
-        issues.push({
-          code: field === "list_price" ? "price_conflict" : "detail_conflict",
-          outcome: "review", field, original: String(clean[field]), value: null,
-          reason: `Records at this address disagree on ${NAMES[field]}: ${listed}.` +
-            (field === "list_price" ? "" : " They may be separate units."),
-        });
-      }
-    }
+    if (values.size === 1) agreed.set(field, { value: [...values][0], rows: holders.map((r) => r.row) });
   }
 
   if (!sameHome) return;

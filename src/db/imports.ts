@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { analyzeCsv, assemblePreview } from "@/engine/analyze";
 import { homeKey } from "@/engine/match";
 import { parseCsv } from "@/engine/parse";
-import { FIELDS, type Field, type Issue, type IssueCode, type Outcome, type Preview, type PreviewRecord, type RecordStatus } from "@/engine/types";
+import { conflictsWithSaved, isCopy, type Evidence, type OtherRecord } from "@/engine/trust";
+import { FIELDS, type CleanRecord, type Field, type Issue, type IssueCode, type Outcome, type Preview, type PreviewRecord, type RecordStatus } from "@/engine/types";
 
 export type NewImport = {
   filename: string;
@@ -16,7 +17,7 @@ export type NewImport = {
 
 /**
  * Analyzes a file and saves all of it, or nothing. If the same file is already saved,
- * returns that import instead. Throws ImportError if the file is unreadable.
+ * returns that import instead. Values that contradict an earlier import are sent to review. Throws ImportError if the file is unreadable.
  */
 export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: string; created: boolean }> {
   const { headers, rows } = parseCsv(file.text);
@@ -24,17 +25,14 @@ export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: str
   const hash = createHash("sha256").update(file.bytes).digest("hex");
 
   const sources = rows.map(({ row, cells }) => ({ row, cells }));
-  const normalized = records.map((r) => ({
-    ...r.clean, row: r.row, record_status: r.status, external_id: r.recordId, is_copy: isCopy(r), home_key: homeKey(r.clean),
-  }));
-  const issues = records.flatMap((r) => r.issues.map((i) => ({ ...i, row: r.row }))).map((i, seq) => ({ ...i, seq }));
-  // Always in the same order, so two imports saving the same homes cannot block each other.
-  const homes = [...new Set(normalized.flatMap((r) => r.home_key ?? []))].sort();
+  const homes = Map.groupBy(records.filter((r) => homeKey(r.clean) !== null), (r) => homeKey(r.clean)!);
 
   const db = await pool.connect();
   let failure: Error | undefined;
   try {
     await db.query("begin");
+    // One import at a time, so two files that disagree about a home cannot miss each other.
+    await db.query("select pg_advisory_xact_lock(hashtext('veridex.imports'))");
     const { rows: [added] } = await db.query<{ id: string }>(
       `insert into imports (filename, original_file, content_sha256, headers, row_count, notices, analyzed_on, imported_by)
        values ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -54,7 +52,20 @@ export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: str
        select $1, r.row, r.cells from jsonb_to_recordset($2) as r(row int, cells jsonb) order by r.row`,
       [id, JSON.stringify(sources)],
     );
-    await db.query("insert into homes (match_key) select unnest($1::text[]) on conflict (match_key) do nothing", [homes]);
+    await db.query("insert into homes (match_key) select unnest($1::text[]) on conflict (match_key) do nothing", [[...homes.keys()]]);
+
+    const saved = Map.groupBy(await savedRecords(db, [...homes.keys()], id), (r) => r.homeKey);
+    for (const [key, earlier] of saved) {
+      const added = homes.get(key)!.filter((r) => !isCopy(r) && r.status !== "rejected");
+      for (const { record, issue } of conflictsWithSaved(added, earlier)) {
+        record.issues.push(issue);
+        record.status = "review";
+      }
+    }
+    const normalized = records.map((r) => ({
+      ...r.clean, row: r.row, record_status: r.status, external_id: r.recordId, is_copy: isCopy(r), home_key: homeKey(r.clean),
+    }));
+    const issues = records.flatMap((r) => r.issues.map((i) => ({ ...i, row: r.row }))).map((i, seq) => ({ ...i, seq }));
     await db.query(
       `insert into normalized_records (source_record_id, home_id, external_id, status, is_exact_copy,
          address, city, state, zip, property_type, beds, baths, sqft, year_built, lot_sqft, list_price, arv_estimate,
@@ -91,9 +102,33 @@ export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: str
   }
 }
 
-const isCopy = (r: PreviewRecord) => r.issues.some((i) => i.code === "duplicate_row");
+/** Usable records of these homes from every other import that has not been rolled back. */
+async function savedRecords(db: Pool | PoolClient, homeKeys: string[], exceptImport: string): Promise<(Evidence & { homeKey: string })[]> {
+  const { rows } = await db.query(
+    `select h.match_key, n.*, n.listed_date::text as listed_date,
+       coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'outcome', i.outcome, 'field', i.field) order by i.id)
+                 from issues i where i.normalized_record_id = n.id), '[]') as issues
+     from homes h
+     join normalized_records n on n.home_id = h.id and not n.is_exact_copy and n.status <> 'rejected'
+     join source_records s on s.id = n.source_record_id
+     join imports m on m.id = s.import_id and m.status = 'active' and m.id <> $2
+     where h.match_key = any($1) order by n.id`, [homeKeys, exceptImport]);
+  return rows.map((r) => ({ homeKey: r.match_key, clean: toClean(r), issues: r.issues }));
+}
 
-export type SavedImport = { id: string; filename: string; importedBy: string; importedAt: Date; preview: Preview };
+/** Postgres sends decimals as text, to keep them exact. */
+function toClean(row: Record<string, unknown>): CleanRecord {
+  return Object.fromEntries(FIELDS.map((f) => {
+    const stored = row[f === "status" ? "listing_status" : f];
+    return [f, stored !== null && NUMERIC.has(f) ? Number(stored) : stored];
+  })) as CleanRecord;
+}
+
+export type SavedImport = {
+  id: string; filename: string; importedBy: string; importedAt: Date; preview: Preview;
+  /** Records of the same homes in other imports, without saying which import they are from. */
+  others: OtherRecord[];
+};
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -106,8 +141,9 @@ export async function loadImport(pool: Pool, id: string): Promise<SavedImport | 
 
   const [{ rows }, { rows: issueRows }] = await Promise.all([
     pool.query(
-      `select s.row_number, s.cells, n.*, n.listed_date::text as listed_date
+      `select s.row_number, s.cells, h.match_key, n.*, n.listed_date::text as listed_date
        from source_records s join normalized_records n on n.source_record_id = s.id
+       left join homes h on h.id = n.home_id
        where s.import_id = $1 order by s.row_number`, [id]),
     pool.query(
       `select i.* from issues i
@@ -134,25 +170,22 @@ export async function loadImport(pool: Pool, id: string): Promise<SavedImport | 
     if (r.home_id) rowsOfHome.set(r.home_id, [...(rowsOfHome.get(r.home_id) ?? []), r.row_number]);
   }
 
-  const records = rows.map((r): PreviewRecord => {
-    const value = (field: Field) => {
-      const stored = r[field === "status" ? "listing_status" : field];
-      return stored !== null && NUMERIC.has(field) ? Number(stored) : stored; // Postgres sends decimals as text.
-    };
-    return {
-      row: r.row_number,
-      recordId: r.external_id,
-      clean: Object.fromEntries(FIELDS.map((f) => [f, value(f)])) as PreviewRecord["clean"],
-      issues: issuesOf.get(r.id) ?? [],
-      status: r.status as RecordStatus,
-      duplicateRows: r.is_exact_copy
-        ? [firstRow.get(content(r.cells))!]
-        : (rowsOfHome.get(r.home_id) ?? []).filter((row) => row !== r.row_number),
-    };
-  });
+  const records = rows.map((r): PreviewRecord => ({
+    row: r.row_number,
+    recordId: r.external_id,
+    clean: toClean(r),
+    issues: issuesOf.get(r.id) ?? [],
+    status: r.status as RecordStatus,
+    duplicateRows: r.is_exact_copy
+      ? [firstRow.get(content(r.cells))!]
+      : (rowsOfHome.get(r.home_id) ?? []).filter((row) => row !== r.row_number),
+  }));
+  const rowOfKey = new Map<string, number>(rows.filter((r) => r.match_key && !r.is_exact_copy).map((r) => [r.match_key, r.row_number]));
+  const others = (await savedRecords(pool, [...rowOfKey.keys()], id))
+    .map(({ homeKey: key, clean, issues }) => ({ row: rowOfKey.get(key)!, clean, issues }));
   return {
     id, filename: file.filename, importedBy: file.imported_by, importedAt: file.imported_at,
-    preview: assemblePreview(records, file.notices),
+    preview: assemblePreview(records, file.notices), others,
   };
 }
 

@@ -43,7 +43,7 @@ export function SaveImport({ name, file }: { name: string; file: Blob }) {
         </button>
       </div>
       <p className="mt-3 text-sm text-muted">
-        Keeps the original file, every row and each change. Anyone with the link can open a saved import.
+        Keeps the original file, every row and each change. Anyone with the link can open a saved import, and its homes are compared with other saved files.
       </p>
       {state.step === "ready" && state.error && (
         <p role="alert" className="mt-3 text-sm text-bad">

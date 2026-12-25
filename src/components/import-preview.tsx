@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import type { OtherRecord } from "@/engine/trust";
 import type { IssueCode, Preview, RecordStatus } from "@/engine/types";
 import { RecordItem } from "./record-item";
+import { TrustedHomes } from "./trusted-homes";
 
 const PAGE = 25;
 const STATUSES: { status: RecordStatus; label: string; tone: string }[] = [
@@ -12,9 +14,9 @@ const STATUSES: { status: RecordStatus; label: string; tone: string }[] = [
   { status: "rejected", label: "Rejected", tone: "text-bad" },
 ];
 
-type Props = { name: string; preview: Preview; note: string; action: ReactNode; children?: ReactNode };
+type Props = { name: string; preview: Preview; note: string; action: ReactNode; others?: OtherRecord[]; children?: ReactNode };
 
-export function ImportPreview({ name, preview, note, action, children }: Props) {
+export function ImportPreview({ name, preview, note, action, others, children }: Props) {
   const { totals, issues, notices, records } = preview;
   const [status, setStatus] = useState<RecordStatus | null>(totals.review > 0 ? "review" : null);
   const [code, setCode] = useState<IssueCode | null>(null);
@@ -78,6 +80,8 @@ export function ImportPreview({ name, preview, note, action, children }: Props) 
           {notices.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
+
+      <TrustedHomes records={records} others={others} />
 
       {issues.length > 0 && (
         <section className="mt-10">

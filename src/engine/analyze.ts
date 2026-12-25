@@ -2,6 +2,7 @@ import { checkZipAgainstCity, correctCitySpelling, flagPossibleDuplicates, group
 import { inferDateOrders, isBlank } from "./normalize";
 import { parseCsv, type ParsedRow } from "./parse";
 import { ISSUE_LABELS } from "./rules";
+import { isCopy } from "./trust";
 import type { CleanRecord, Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RecordStatus } from "./types";
 import { validateRecord } from "./validate";
 
@@ -60,7 +61,7 @@ export function analyzeCsv(text: string, today: string): Preview {
 /** Counts everything a preview reports, from its records alone, so a saved import adds up the same way. */
 export function assemblePreview(records: PreviewRecord[], notices: string[]): Preview {
   const count = (status: RecordStatus) => records.filter((r) => r.status === status).length;
-  const unique = records.filter((r) => !r.issues.some((i) => i.code === "duplicate_row"));
+  const unique = records.filter((r) => !isCopy(r));
   const placed = unique.filter((r) => r.status !== "rejected");
   const homes = placed.filter((r) => r.duplicateRows.every((row) => row > r.row)); // The first record of each home.
   return {

@@ -23,6 +23,7 @@ export default async function SavedImportPage({ params }: PageProps<"/imports/[i
     <ImportPreview
       name={saved.filename}
       preview={saved.preview}
+      others={saved.others}
       note={`Saved by ${saved.importedBy} on ${WHEN.format(saved.importedAt)} Eastern.`}
       action={<Link href="/" className="rounded-md border border-muted px-4 py-2 font-medium">Check another file</Link>}
     />

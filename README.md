@@ -19,7 +19,7 @@ Built in milestones. Each one is tested before the next starts.
 - [x] CSV upload and preview
 - [x] Database schema with protected originals and automatic audit history
 - [x] Saved imports, with every original row kept and linked to its import
-- [ ] One trusted record per home
+- [x] One trusted record per home, with uncertain conflicts sent to review
 - [ ] Results screen with quality by source
 - [ ] Review queue and record history
 - [ ] Export and import rollback
@@ -44,6 +44,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/validate.ts` | Checks one record on its own |
 | `src/engine/match.ts` | Finds duplicates and compares records of the same home |
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
+| `src/engine/trust.ts` | Chooses the trusted value for each home, or asks a person |
 | `src/engine/rules.ts` | Every threshold, in one place |
 | `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
 | `src/app/api/imports/preview` | Checks an uploaded file without saving it |
@@ -53,6 +54,20 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `migrations` | Database schema, as plain SQL |
 | `scripts/migrate.mjs` | Applies new migrations, once each |
 | `src/components` | Upload and preview screens |
+
+### One record per home
+
+Records with the same address, city and state are combined, including records from other saved files. The original records are never changed: the trusted record is worked out from them each time it is shown.
+
+| What the records say | What Veridex does |
+| --- | --- |
+| Every record that lists a value agrees | Trusts it |
+| Prices disagree | Asks a person, and says if most sources support one price |
+| Physical details disagree (ZIP, type, beds, baths, sizes, year built) | Asks a person, because they may be separate units. Details that only some of the records list are held back too |
+| Status, dates or estimates differ | Trusts the most recent listing. Asks a person if nothing shows which is most recent |
+| The address may belong to another home | Asks a person |
+
+Exact copies and rejected rows are not used. When a file is saved, anything in it that contradicts an earlier import is added to `review_queue`. Recording a person's decision is the next milestone, so for now these values stay undecided.
 
 ### Database
 
@@ -155,7 +170,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 
 - City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
 - An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
-- Anyone who can open the site can save an import, and nothing limits how many.
+- Anyone who can open the site can save an import, and nothing limits how many. A false file could put a home's values in doubt for everyone, until that import is rolled back.
+- A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.
 
 ## More
