@@ -3,8 +3,8 @@
 Helps a property team turn messy listing data from several sources into records they can trust, with a reason for every change.
 
 **Live URL:** https://veridex-green-pi.vercel.app
+**Video Walkthrough:** https://youtu.be/VjSPl4j-A5A
 **Track:** 3, Messy Property Data
-**Video walkthrough:** not recorded yet
 
 ## The problem
 
