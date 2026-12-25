@@ -71,7 +71,10 @@ export function RecordItem({ record }: { record: PreviewRecord }) {
 
 function IssueItem({ issue }: { issue: Issue }) {
   const original = issue.original.trim() === "" ? "blank" : issue.original;
-  const outcome = issue.code === "duplicate_row" ? { label: "Counted once", tone: "text-muted" } : OUTCOME[issue.outcome];
+  const { decision } = issue;
+  const value = decision ? decision.value : issue.value;
+  const outcome = issue.code === "duplicate_row" ? { label: "Counted once", tone: "text-muted" }
+    : decision ? { label: decision.value === null ? "Left unknown" : "Decided", tone: "text-good" } : OUTCOME[issue.outcome];
   return (
     <li className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[1.2fr_2fr]">
       <span>
@@ -82,10 +85,11 @@ function IssueItem({ issue }: { issue: Issue }) {
         {issue.field !== "row" && (
           <span className="block font-mono text-[0.8125rem]">
             {original}
-            {issue.value !== null && issue.value !== issue.original && <> <span aria-label="changed to">→</span> {issue.value}</>}
+            {value !== null && value !== issue.original && <> <span aria-label="changed to">→</span> {value}</>}
           </span>
         )}
         <span className="block text-muted">{issue.reason}</span>
+        {decision && <span className="block text-muted">Decided by {decision.by}.{decision.note && ` ${decision.note}`}</span>}
       </span>
     </li>
   );

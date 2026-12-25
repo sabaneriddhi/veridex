@@ -21,7 +21,7 @@ Built in milestones. Each one is tested before the next starts.
 - [x] Saved imports, with every original row kept and linked to its import
 - [x] One trusted record per home, with uncertain conflicts sent to review
 - [ ] Results screen with quality by source
-- [ ] Review queue and record history
+- [x] Review screen and decision history
 - [ ] Export and import rollback
 - [ ] Mobile check and unseen-data tests
 
@@ -30,6 +30,8 @@ Built in milestones. Each one is tested before the next starts.
 Open the live URL and choose **Try the sample file**, or upload your own CSV. The preview shows what was fixed, what was filled from a duplicate, and what a person still has to decide. Open any record to see each change and the reason for it.
 
 Nothing is saved until you enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts yet, so names are not checked and anyone with the link can open the import. Do not save files with private data.
+
+On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
 
 Files need address, city, state and price columns. Common alternative names such as "Zip Code" or "Bedrooms" are recognized. The limit is 3,000 records or 2 MB.
 
@@ -45,11 +47,15 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/match.ts` | Finds duplicates and compares records of the same home |
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/trust.ts` | Chooses the trusted value for each home, or asks a person |
+| `src/engine/decision.ts` | Checks a value typed by a reviewer |
 | `src/engine/rules.ts` | Every threshold, in one place |
 | `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
 | `src/app/api/imports/preview` | Checks an uploaded file without saving it |
 | `src/app/api/imports` | Checks an uploaded file again and saves it |
 | `src/app/imports/[id]` | A saved import, read from the database |
+| `src/app/imports/[id]/review` | The review screen |
+| `src/app/api/imports/[id]/decisions` | Saves a reviewer's decision |
+| `src/db/decisions.ts` | Saves decisions, and reads their history |
 | `src/db/imports.ts` | Saves an import in one transaction, and reads it back |
 | `migrations` | Database schema, as plain SQL |
 | `scripts/migrate.mjs` | Applies new migrations, once each |
@@ -67,7 +73,7 @@ Records with the same address, city and state are combined, including records fr
 | Status, dates or estimates differ | Trusts the most recent listing. Asks a person if nothing shows which is most recent |
 | The address may belong to another home | Asks a person |
 
-Exact copies and rejected rows are not used. When a file is saved, anything in it that contradicts an earlier import is added to `review_queue`. Recording a person's decision is the next milestone, so for now these values stay undecided.
+Exact copies and rejected rows are not used. When a file is saved, anything in it that contradicts an earlier import is added to `review_queue`. One decision settles a question for the whole home. It is asked again only if a later file brings a value nobody has seen.
 
 ### Database
 
@@ -171,6 +177,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
 - An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
 - Anyone who can open the site can save an import, and nothing limits how many. A false file could put a home's values in doubt for everyone, until that import is rolled back.
+- Anyone with the link to an import can also decide its questions, and a decision applies to that home in every import.
+- The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.
 

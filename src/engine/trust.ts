@@ -1,5 +1,5 @@
 import { ISSUE_LABELS } from "./rules";
-import type { CleanRecord, Field, Issue, PreviewRecord } from "./types";
+import type { CleanRecord, Decision, Field, Issue, PreviewRecord } from "./types";
 
 /**
  * Works out one trusted record per home. Nothing is stored or overwritten: the answer always follows
@@ -10,6 +10,7 @@ import type { CleanRecord, Field, Issue, PreviewRecord } from "./types";
  *   3. If prices or physical details disagree, no value is chosen. A person decides.
  *   4. If physical details disagree, the records may be separate units, so anything
  *      that not every record lists is left undecided too.
+ *      A person's decision stands until a later file brings a value they have not seen.
  *   5. Listing details and estimates change over time, so the most recent listing wins.
  *      If nothing shows which is most recent, a person decides.
  */
@@ -18,11 +19,9 @@ const TIMED = ["status", "listed_date", "days_listed", "arv_estimate", "repair_e
 export const TRUSTED_FIELDS = ["list_price", ...FACTS, ...TIMED] as const;
 export type TrustedFieldName = (typeof TRUSTED_FIELDS)[number];
 
-type Value = string | number;
-export type Evidence = {
-  clean: CleanRecord;
-  issues: (Pick<Issue, "code" | "outcome" | "field"> & { reason?: string })[];
-};
+export type Value = string | number;
+type EvidenceIssue = Pick<Issue, "id" | "code" | "outcome" | "field" | "decision"> & { original?: string; reason?: string };
+export type Evidence = { clean: CleanRecord; issues: EvidenceIssue[] };
 /** A record of the same home from another saved import. `row` is a row of this import with that home. */
 export type OtherRecord = Evidence & { row: number };
 
@@ -46,13 +45,53 @@ export type TrustedHome = {
   /** Doubts about which home this is. */
   questions: string[];
   fields: TrustedField[];
+  open: Question[];
+  decided: Decided[];
 };
+
+const PLACE = ["address", "city", "state"] as const;
+export type QuestionField = TrustedFieldName | (typeof PLACE)[number];
+
+/** Something about one home that only a person can settle. */
+export type Question = {
+  row: number;
+  address: string;
+  place: string;
+  field: QuestionField;
+  /** The saved issues that one answer settles. */
+  issueIds: string[];
+  reasons: string[];
+  conflict: boolean;
+  /** Values the records offer, best supported first. */
+  candidates: { value: Value; sources: string[] }[];
+  suggested: Value | null;
+  /** What each record of the home says. */
+  entries: { source: string; listed: string | null; written: string; value: Value | null }[];
+};
+export type Decided = Pick<Question, "row" | "address" | "place" | "field" | "issueIds"> & { decision: Decision };
 
 const isFact = (field: Field) => (FACTS as readonly string[]).includes(field);
 
-/** A date still to come was flagged when the file was read, so it cannot settle anything. */
+export const isPlace = (field: Field | "row") => (PLACE as readonly string[]).includes(field);
+export const isOpen = (i: Pick<Issue, "outcome" | "decision">) => i.outcome === "review" && !i.decision;
+const isConflict = (i: Pick<Issue, "code">) => i.code === "price_conflict" || i.code === "detail_conflict";
+
+/** The latest decision on a field, unless a new contradiction has come up since. */
+function settled(records: Evidence[], field: Field): Decision | null {
+  const issues = records.flatMap((r) => r.issues).filter((i) => i.field === field);
+  if (issues.some((i) => isConflict(i) && isOpen(i))) return null;
+  return issues.flatMap((i) => i.decision ?? []).sort((a, b) => b.id - a.id)[0] ?? null;
+}
+
+const NUMBERS = new Set<Field>([
+  "beds", "baths", "sqft", "year_built", "lot_sqft", "list_price", "arv_estimate", "repair_estimate", "rent_estimate_monthly", "days_listed",
+]);
+/** Decisions are saved as text. */
+const decidedValue = (field: Field, d: Decision): Value | null => (d.value !== null && NUMBERS.has(field) ? Number(d.value) : d.value);
+
+/** A date still to come was flagged when the file was read, so it settles nothing unless a person approves it. */
 const holds = (r: Evidence, field: Field) =>
-  r.clean[field] !== null && !r.issues.some((i) => i.field === field && i.code === "date_future");
+  r.clean[field] !== null && !r.issues.some((i) => i.field === field && i.code === "date_future" && i.decision?.action !== "approve");
 
 const valuesOf = (records: Evidence[], field: Field) =>
   [...new Set(records.filter((r) => holds(r, field)).map((r) => r.clean[field]!))];
@@ -107,15 +146,28 @@ export function conflictIssue({ field, values }: Conflict, original: Value, who:
  */
 export function conflictsWithSaved<T extends Evidence>(added: T[], saved: Evidence[]): { record: T; issue: Issue }[] {
   const asked = new Set(findConflicts(added).map((c) => c.field));
-  return findConflicts([...added, ...saved]).filter((c) => !asked.has(c.field)).flatMap((conflict) => {
-    const known = valuesOf(saved, conflict.field);
+  const raised = new Set(findConflicts(saved).map((c) => c.field));
+  return TRUSTED_FIELDS.filter((field) => !asked.has(field)).flatMap((field) => {
+    const known = valuesOf(saved, field);
+    const decision = settled(saved, field);
+    const answer = decision && decidedValue(field, decision);
+    const together = findConflicts([...added, ...saved]).some((c) => c.field === field);
+    // An answer that no record gives, such as a corrected price, can be contradicted too.
+    const overruled = decision !== null && known.length === 0 && (field === "list_price" || isFact(field));
+    if (!together && !overruled) return [];
+    const values = [...new Set([...valuesOf(added, field), ...known, ...(answer === null ? [] : [answer])])];
     return added
-      .filter((r) => holds(r, conflict.field) && known.length > 0 && !known.includes(r.clean[conflict.field]!))
-      .map((record) => ({ record, issue: conflictIssue(conflict, record.clean[conflict.field]!, "This file and one saved earlier") }));
+      .filter((r) => holds(r, field) && r.clean[field] !== answer)
+      // Changing details can conflict without a new value, when nothing shows which record is most recent.
+      .filter((r) => !known.includes(r.clean[field]!) || (!raised.has(field) && field !== "list_price" && !isFact(field)))
+      .map((record) => ({ record, issue: conflictIssue({ field, values }, record.clean[field]!, "This file and one saved earlier") }));
   });
 }
 
 export const isCopy = (r: Evidence) => r.issues.some((i) => i.code === "duplicate_row");
+
+const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/New_York" });
+export const formatDay = (at: string) => DAY.format(new Date(at));
 
 /** One entry per home in a file, using records of the same homes from other saved imports as well. */
 export function trustedHomes(records: PreviewRecord[], others: OtherRecord[] = []): TrustedHome[] {
@@ -133,18 +185,61 @@ export function trustedHomes(records: PreviewRecord[], others: OtherRecord[] = [
 function trustHome(row: number, records: Evidence[]): TrustedHome {
   const { address, city, state } = records[0].clean;
   const conflicts = findConflicts(records);
-  const separate = mayBeSeparateUnits(conflicts);
+  const separate = mayBeSeparateUnits(conflicts.filter((c) => !settled(records, c.field)));
   const fields = TRUSTED_FIELDS.map((field) => trustField(field, records, conflicts, separate));
-  const questions = [...new Set(records.flatMap((r) => r.issues)
-    .filter((i) => i.outcome === "review" && (i.field === "address" || i.field === "city" || i.field === "state"))
-    .map((i) => i.reason ?? `${ISSUE_LABELS[i.code]}, in another saved file.`))];
+  const home = { row, address: address!, place: [city, state].filter(Boolean).join(", ") };
+  const { open, decided } = questionsAbout(home, records, conflicts);
+  const questions = open.filter((q) => isPlace(q.field)).flatMap((q) => q.reasons);
   return {
-    row, address: address!, place: [city, state].filter(Boolean).join(", "),
+    ...home, open, decided,
     records: records.length,
     sources: sourcesOf(records),
-    status: questions.length > 0 || fields.some((f) => f.state === "review") ? "review" : "trusted",
+    status: open.length > 0 || fields.some((f) => f.state === "review") ? "review" : "trusted",
     questions, fields,
   };
+}
+
+function questionsAbout(home: { row: number; address: string; place: string }, records: Evidence[], conflicts: Conflict[]) {
+  const open: Question[] = [];
+  const decided: Decided[] = [];
+  for (const field of [...PLACE, ...TRUSTED_FIELDS]) {
+    const issues = records.flatMap((r) => r.issues).filter((i) => i.field === field && i.outcome === "review");
+    const ids = (list: EvidenceIssue[]) => list.flatMap((i) => i.id ?? []);
+    const conflict = conflicts.some((c) => c.field === field);
+    const decision = settled(records, field);
+    if (decision) {
+      decided.push({ ...home, field, issueIds: ids(issues.filter((i) => i.decision)), decision });
+      continue;
+    }
+    // A conflict can end without an answer, when the import that caused it is rolled back.
+    const unanswered = issues.filter((i) => isOpen(i) && (conflict || !isConflict(i)));
+    if (unanswered.length === 0) continue;
+
+    const own = records.filter((r) => r.clean[field] !== null && !r.issues.some((i) => i.field === field && i.outcome === "filled"));
+    const earlier = issues.flatMap((i) => i.decision ?? []).sort((a, b) => b.id - a.id)[0];
+    const earlierValue = earlier ? decidedValue(field, earlier) : null;
+    const candidates = [...new Set([...records.map((r) => r.clean[field]), earlierValue].filter((v) => v !== null))]
+      .map((value) => ({
+        value, sources: [...sourcesOf(own.filter((r) => r.clean[field] === value)), ...(value === earlierValue ? [`${earlier.by}'s earlier decision`] : [])],
+      }))
+      .sort((a, b) => b.sources.length - a.sources.length);
+    const leads = candidates.length === 1 || (candidates.length > 1 && candidates[0].sources.length > candidates[1].sources.length);
+    open.push({
+      ...home, field, conflict, candidates,
+      issueIds: ids(issues.filter(isOpen)),
+      reasons: [...new Set(unanswered.map((i) => i.reason ?? `${ISSUE_LABELS[i.code]}, in another saved file.`))],
+      suggested: leads ? candidates[0].value : null,
+      entries: records.map((r) => {
+        const value = r.clean[field];
+        const issue = r.issues.find((i) => i.field === field && !isConflict(i));
+        return {
+          source: r.clean.source ?? "Source not given", listed: r.clean.listed_date, value,
+          written: issue?.original ?? (value === null ? "" : String(value)),
+        };
+      }),
+    });
+  }
+  return { open, decided };
 }
 
 const sourcesOf = (records: Evidence[]) => [...new Set(records.map((r) => r.clean.source ?? "Source not given"))];
@@ -160,11 +255,19 @@ function trustField(field: TrustedFieldName, records: Evidence[], conflicts: Con
     .map((value) => ({ value, sources: sourcesOf(own.filter((r) => r.clean[field] === value)) }))
     .sort((a, b) => b.sources.length - a.sources.length);
 
+  const conflict = conflicts.some((c) => c.field === field);
+  const decision = settled(records, field);
+  // Changing details follow the newest listing again as soon as there is one.
+  if (decision && (conflict || values.length === 0 || field === "list_price" || isFact(field))) {
+    const value = decidedValue(field, decision);
+    const why = `${value === null ? "Left unknown" : "Decided"} by ${decision.by} on ${formatDay(decision.at)}.${decision.note ? ` ${decision.note}` : ""}`;
+    return result(value === null ? "unknown" : "trusted", value, why);
+  }
   if (values.length === 0) {
-    const open = records.flatMap((r) => r.issues).find((i) => i.field === field && i.outcome === "review");
+    const open = records.flatMap((r) => r.issues).find((i) => i.field === field && isOpen(i));
     return open ? result("review", null, open.reason ?? `${ISSUE_LABELS[open.code]}.`) : result("unknown", null, "No record lists it.");
   }
-  if (conflicts.some((c) => c.field === field)) {
+  if (conflict) {
     if (isFact(field)) return result("review", null, "Records disagree, so they may be separate units.");
     if (field !== "list_price") return result("review", null, "Records disagree, and nothing shows which is most recent.");
     const [first, second] = options;

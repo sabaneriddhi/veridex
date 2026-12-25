@@ -56,7 +56,21 @@ export type IssueCode =
   | "date_format" | "date_assumed" | "date_ambiguous" | "date_unreadable" | "date_future"
   | "price_conflict" | "detail_conflict" | "possible_duplicate";
 
+/** What a person decided about an issue. A reopened issue has none. */
+export type Decision = {
+  id: number;
+  action: "approve" | "edit" | "reject";
+  /** Null when no value should be used. */
+  value: string | null;
+  by: string;
+  at: string;
+  note: string | null;
+};
+
 export type Issue = {
+  /** Only once saved. */
+  id?: string;
+  decision?: Decision;
   code: IssueCode;
   outcome: Outcome;
   field: Field | "row";

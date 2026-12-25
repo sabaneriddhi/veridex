@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatValue, trustedHomes, type OtherRecord, type TrustedField, type TrustedHome } from "@/engine/trust";
+import { formatValue, isPlace, trustedHomes, type OtherRecord, type TrustedField, type TrustedHome } from "@/engine/trust";
 import type { PreviewRecord } from "@/engine/types";
 import { FIELD_NAMES } from "./record-item";
 
@@ -58,7 +58,11 @@ export function TrustedHomes({ records, others }: { records: PreviewRecord[]; ot
 function HomeItem({ home }: { home: TrustedHome }) {
   const open = home.fields.filter((f) => f.state === "review");
   const price = home.fields.find((f) => f.field === "list_price")!;
-  const undecided = [...(home.questions.length > 0 ? ["Which home this is"] : []), ...open.map((f) => FIELD_NAMES[f.field])];
+  const undecided = new Set([
+    ...(home.questions.length > 0 ? ["Which home this is"] : []),
+    ...open.map((f) => FIELD_NAMES[f.field]),
+    ...home.open.filter((q) => !isPlace(q.field)).map((q) => FIELD_NAMES[q.field]),
+  ]);
   return (
     <li className="border-b border-line last:border-b-0">
       <details>
@@ -71,7 +75,7 @@ function HomeItem({ home }: { home: TrustedHome }) {
             <span className="block font-medium tabular-nums">{price.value !== null ? formatValue("list_price", price.value) : "Price undecided"}</span>
             <span className="block text-sm text-muted tabular-nums">{home.records} record{home.records === 1 ? "" : "s"}</span>
           </span>
-          {undecided.length > 0 && <span className="col-span-2 text-sm text-warn">To decide: {undecided.join(", ")}</span>}
+          {undecided.size > 0 && <span className="col-span-2 text-sm text-warn">To decide: {[...undecided].join(", ")}</span>}
         </summary>
         <div className="px-4 pt-1 pb-4 text-sm">
           <p className="text-muted">Sources: {home.sources.join(", ")}</p>

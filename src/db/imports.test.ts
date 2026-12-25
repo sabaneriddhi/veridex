@@ -7,6 +7,7 @@ import { usToday } from "@/app/api/imports/upload";
 import { analyzeCsv } from "@/engine/analyze";
 import { parseCsv } from "@/engine/parse";
 import { trustedHomes } from "@/engine/trust";
+import type { Preview } from "@/engine/types";
 import { migrate } from "../../scripts/migrate.mjs";
 import { getPool } from "./client";
 import { loadImport } from "./imports";
@@ -23,6 +24,10 @@ const save = (content: BlobPart, importedBy: string | null = "Sam", name = "test
   if (importedBy !== null) body.set("importedBy", importedBy);
   return POST(new Request("http://test/api/imports", { method: "POST", body }));
 };
+/** Saved issues also have an ID, which a preview does not. */
+const withoutIds = (preview: Preview): Preview => ({
+  ...preview, records: preview.records.map((r) => ({ ...r, issues: r.issues.map((issue) => ({ ...issue, id: undefined })) })),
+});
 const HEADER = "record_id,address,city,state,zip,list_price,beds,baths,sqft,source,agent notes";
 const file = (...rows: string[]) => [HEADER, ...rows].join("\n");
 
@@ -95,7 +100,7 @@ describe.skipIf(!server)("saved imports", () => {
     const id = await saved(bytes, "  Sam\tLee ", "messy.csv");
     const result = await loadImport(getPool(), id);
     expect(result).toMatchObject({ id, filename: "messy.csv", importedBy: "Sam Lee" });
-    expect(result!.preview).toEqual(analyzeCsv(text, usToday()));
+    expect(withoutIds(result!.preview)).toEqual(analyzeCsv(text, usToday()));
 
     const { rows: [stored] } = await db.query("select original_file, headers, row_count from imports where id = $1", [id]);
     expect(bytes.equals(stored.original_file)).toBe(true);
@@ -118,7 +123,7 @@ describe.skipIf(!server)("saved imports", () => {
       "R4,no number,Dallas,TX,75236,150000,3,2,1200,MLS,",
     );
     const id = await saved(text);
-    expect((await loadImport(getPool(), id))!.preview).toEqual(analyzeCsv(text.slice(1), usToday()));
+    expect(withoutIds((await loadImport(getPool(), id))!.preview)).toEqual(analyzeCsv(text.slice(1), usToday()));
     const { rows } = await db.query("select row_number, cells from source_records where import_id = $1 order by row_number", [id]);
     expect(rows[0].cells).toEqual(["R1", " 10 OAK  st ", "dallas", "Texas", "75236", "$200,000", "3", "2", "1,500 sqft", "mls", 'said "call\nback" ']);
     expect(rows[1].cells).toHaveLength(12);
@@ -219,6 +224,6 @@ describe.skipIf(!server)("saved imports", () => {
   it("saves the largest file allowed", async () => {
     const text = file(...Array.from({ length: 3000 }, (_, i) => `R${i},${i + 1} OAK STREET,dallas,texas,752,"$1",3,,x,mls,n${i}`));
     const id = await saved(text);
-    expect((await loadImport(getPool(), id))!.preview).toEqual(analyzeCsv(text, usToday()));
+    expect(withoutIds((await loadImport(getPool(), id))!.preview)).toEqual(analyzeCsv(text, usToday()));
   }, 30_000);
 });

@@ -25,6 +25,9 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 17. **Decision:** Work out the trusted record when it is shown. **Options:** store it in its own table; derive it. **Why:** A stored copy can fall out of step with the records behind it. A derived one also undoes itself when an import is rolled back.
 18. **Decision:** Never choose between two prices, even when most sources agree. **Options:** majority wins; county wins; ask a person. **Why:** Only three homes in the sample disagree, one of them a tie. That is too little evidence for a rule, and price matters most. The better supported price is shown as a hint.
 19. **Decision:** Let the most recent listing decide status, dates and estimates. **Options:** treat every difference as a conflict; newest wins. **Why:** These change over time, so a difference is expected. All 30 duplicated homes have different listing dates, and asking about each would bury the real conflicts.
+20. **Decision:** Ask one question per home and field. **Options:** one per flagged record; one per home and field. **Why:** Four records that disagree on a price are one problem. The answer is saved against each flagged record, so the audit history stays complete.
+21. **Decision:** Refuse an answer if the question changed after the page was opened. **Options:** last answer wins; refuse and show the latest. **Why:** Two reviewers could otherwise overwrite each other without knowing.
+22. **Decision:** Let a reviewer enter an unusual value, but not an impossible one. **Options:** apply the same limits as the import; accept anything; check only that it is possible. **Why:** A person may know that a $25 million price is right. Nobody can be right about a ZIP from another state.
 
 ## Assumptions
 

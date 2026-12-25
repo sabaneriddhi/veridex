@@ -3,8 +3,8 @@ import type { Pool, PoolClient } from "pg";
 import { analyzeCsv, assemblePreview } from "@/engine/analyze";
 import { homeKey } from "@/engine/match";
 import { parseCsv } from "@/engine/parse";
-import { conflictsWithSaved, isCopy, type Evidence, type OtherRecord } from "@/engine/trust";
-import { FIELDS, type CleanRecord, type Field, type Issue, type IssueCode, type Outcome, type Preview, type PreviewRecord, type RecordStatus } from "@/engine/types";
+import { conflictsWithSaved, isCopy, isOpen, type Evidence, type OtherRecord } from "@/engine/trust";
+import { FIELDS, type CleanRecord, type Decision, type Field, type Issue, type IssueCode, type Outcome, type Preview, type PreviewRecord, type RecordStatus } from "@/engine/types";
 
 export type NewImport = {
   filename: string;
@@ -106,14 +106,24 @@ export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: str
 async function savedRecords(db: Pool | PoolClient, homeKeys: string[], exceptImport: string): Promise<(Evidence & { homeKey: string })[]> {
   const { rows } = await db.query(
     `select h.match_key, n.*, n.listed_date::text as listed_date,
-       coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'outcome', i.outcome, 'field', i.field) order by i.id)
-                 from issues i where i.normalized_record_id = n.id), '[]') as issues
+       coalesce((select jsonb_agg(jsonb_build_object('id', i.id::text, 'code', i.code, 'outcome', i.outcome, 'field', i.field,
+                   'original', i.original_value, 'decision', ${DECISION}) order by i.id)
+                 from issues i ${LATEST} where i.normalized_record_id = n.id), '[]') as issues
      from homes h
      join normalized_records n on n.home_id = h.id and not n.is_exact_copy and n.status <> 'rejected'
      join source_records s on s.id = n.source_record_id
      join imports m on m.id = s.import_id and m.status = 'active' and m.id <> $2
      where h.match_key = any($1) order by n.id`, [homeKeys, exceptImport]);
-  return rows.map((r) => ({ homeKey: r.match_key, clean: toClean(r), issues: r.issues }));
+  return rows.map((r) => ({ homeKey: r.match_key, clean: toClean(r), issues: r.issues.map(toIssue) }));
+}
+
+/** Joins the latest decision on each issue, unless it was reopened. */
+const LATEST = `left join lateral (select * from review_decisions where issue_id = i.id order by id desc limit 1) d on d.action <> 'reopen'`;
+const DECISION = `case when d.id is not null then jsonb_build_object(
+  'id', d.id, 'action', d.action, 'value', d.value, 'by', d.decided_by, 'at', d.decided_at, 'note', d.note) end`;
+
+function toIssue<T extends { decision: Decision | null }>({ decision, ...issue }: T) {
+  return decision ? { ...issue, decision: { ...decision, at: new Date(decision.at).toISOString() } } : issue;
 }
 
 /** Postgres sends decimals as text, to keep them exact. */
@@ -133,31 +143,29 @@ export type SavedImport = {
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Reads a saved import as it was stored. The rules are not run again. Null if there is none. */
-export async function loadImport(pool: Pool, id: string): Promise<SavedImport | null> {
+export async function loadImport(db: Pool | PoolClient, id: string): Promise<SavedImport | null> {
   if (!UUID.test(id)) return null;
-  const { rows: [file] } = await pool.query(
+  const { rows: [file] } = await db.query(
     "select filename, notices, imported_by, imported_at from imports where id = $1", [id]);
   if (!file) return null;
 
-  const [{ rows }, { rows: issueRows }] = await Promise.all([
-    pool.query(
+  const { rows } = await db.query(
       `select s.row_number, s.cells, h.match_key, n.*, n.listed_date::text as listed_date
        from source_records s join normalized_records n on n.source_record_id = s.id
        left join homes h on h.id = n.home_id
-       where s.import_id = $1 order by s.row_number`, [id]),
-    pool.query(
-      `select i.* from issues i
+       where s.import_id = $1 order by s.row_number`, [id]);
+  const { rows: issueRows } = await db.query(
+      `select i.*, ${DECISION} as decision from issues i ${LATEST}
        join normalized_records n on n.id = i.normalized_record_id
        join source_records s on s.id = n.source_record_id
-       where s.import_id = $1 order by i.id`, [id]),
-  ]);
+       where s.import_id = $1 order by i.id`, [id]);
 
   const issuesOf = new Map<string, Issue[]>();
   for (const i of issueRows) {
-    const issue: Issue = {
-      code: i.code as IssueCode, outcome: i.outcome as Outcome, field: i.field as Issue["field"],
+    const issue: Issue = toIssue({
+      id: i.id as string, decision: i.decision as Decision | null, code: i.code as IssueCode, outcome: i.outcome as Outcome, field: i.field as Issue["field"],
       original: i.original_value, value: i.new_value, reason: i.reason,
-    };
+    });
     issuesOf.set(i.normalized_record_id, [...(issuesOf.get(i.normalized_record_id) ?? []), issue]);
   }
 
@@ -170,18 +178,20 @@ export async function loadImport(pool: Pool, id: string): Promise<SavedImport | 
     if (r.home_id) rowsOfHome.set(r.home_id, [...(rowsOfHome.get(r.home_id) ?? []), r.row_number]);
   }
 
+  const statusOf = (r: { id: string; status: RecordStatus }) =>
+    r.status === "review" && !issuesOf.get(r.id)?.some(isOpen) ? "fixed" : r.status; // Every question has been answered.
   const records = rows.map((r): PreviewRecord => ({
     row: r.row_number,
     recordId: r.external_id,
     clean: toClean(r),
     issues: issuesOf.get(r.id) ?? [],
-    status: r.status as RecordStatus,
+    status: statusOf(r),
     duplicateRows: r.is_exact_copy
       ? [firstRow.get(content(r.cells))!]
       : (rowsOfHome.get(r.home_id) ?? []).filter((row) => row !== r.row_number),
   }));
   const rowOfKey = new Map<string, number>(rows.filter((r) => r.match_key && !r.is_exact_copy).map((r) => [r.match_key, r.row_number]));
-  const others = (await savedRecords(pool, [...rowOfKey.keys()], id))
+  const others = (await savedRecords(db, [...rowOfKey.keys()], id))
     .map(({ homeKey: key, clean, issues }) => ({ row: rowOfKey.get(key)!, clean, issues }));
   return {
     id, filename: file.filename, importedBy: file.imported_by, importedAt: file.imported_at,
