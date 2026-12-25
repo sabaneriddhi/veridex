@@ -32,7 +32,7 @@ Files need address, city, state and price columns. Common alternative names such
 
 ## Architecture
 
-Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rules engine is plain functions with no database or UI code, so it can be tested alone.
+Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The rules engine is plain functions with no database or UI code, so it can be tested alone.
 
 | Path | What it does |
 | --- | --- |
@@ -60,7 +60,37 @@ Next.js and TypeScript, hosted on Vercel, with Postgres on Neon planned. The rul
 | `review_decisions` | What people decided; the latest decision counts |
 | `audit_events` | Who changed what, from what, to what, and why |
 
-`review_queue` is a view of the issues still waiting for a person. Triggers block edits and deletes of originals and history, and write the audit trail. Migrations run during production builds on Vercel, each in its own transaction, and destructive statements are refused.
+`review_queue` is a view of the issues still waiting for a person. Triggers block edits and deletes of originals and history, and write the audit trail. Each migration runs in its own transaction, and destructive statements are refused.
+
+#### Running migrations
+
+Migrations are run by hand and never by a deployment. The command changes nothing unless `--target` names the database it is connected to. The target is the Neon endpoint ID, which starts with `ep-`. It is not a secret, but a connection string is, so never paste one into a command.
+
+**Development** uses the database in `.env.local`:
+
+```bash
+npm run db:migrate -- --target <development endpoint ID>
+```
+
+**Production** comes first when a release needs a new migration, before the code is pushed to `main`. The version that is live must keep working with the new schema until then.
+
+1. Apply the migration to development, and run the tests.
+2. See which database the production settings point to. Without a target, this only prints the endpoint ID and stops:
+
+   ```bash
+   npx vercel env run -e production -- npm run db:migrate
+   ```
+
+3. In the Neon console, check that this ID belongs to the production branch.
+4. Apply it:
+
+   ```bash
+   npx vercel env run -e production -- npm run db:migrate -- --target <production endpoint ID>
+   ```
+
+5. Check that `schema` in `/api/health` on the live site shows the new migration, then push the code.
+
+`vercel env run` gives the credentials to that one command, without showing them or saving them to a file. Do not use `vercel env pull` for production: it would replace the development settings in `.env.local`, and later commands would use the live database.
 
 ## Running locally
 

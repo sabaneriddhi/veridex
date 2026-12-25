@@ -1,9 +1,11 @@
 // Applies new files from migrations/ in order. Each runs once, in its own transaction.
 // There is no "down": to undo something, write a new migration.
+// Run by hand, naming the database: npm run db:migrate -- --target <Neon endpoint ID>
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import pg from "pg";
 
 export const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "migrations");
@@ -57,14 +59,41 @@ export async function migrate(client, dir = MIGRATIONS_DIR) {
   return applied;
 }
 
-async function main() {
-  // Preview deployments may share the live database, so only production builds migrate it.
-  if (process.env.VERCEL && process.env.VERCEL_ENV !== "production") {
-    console.log("Not a production deployment: migrations skipped.");
-    return;
+/**
+ * Throws unless this is the database the person named. There is no default, so whichever
+ * database the environment points to, nothing changes until someone names it.
+ * @param {string | undefined} connectionString
+ * @param {string | undefined} target the Neon endpoint ID, or the full hostname
+ * @param {Record<string, string | undefined>} env
+ */
+export function assertTarget(connectionString, target, env) {
+  if (env.CI) throw new Error("Migrations are run by hand, never by a build.");
+  if (!connectionString) throw new Error("DATABASE_URL_UNPOOLED is missing.");
+  const url = URL.parse(connectionString);
+  if (!url?.hostname) throw new Error("DATABASE_URL_UNPOOLED is not a valid URL.");
+  if (url.searchParams.has("host")) throw new Error("DATABASE_URL_UNPOOLED must not override its host.");
+  const id = url.hostname.split(".")[0];
+  if (id.endsWith("-pooler")) throw new Error("Migrations need the direct connection, not the pooled one.");
+  if (!target) throw new Error(`name the database to change with --target. This one is ${id}. Check in Neon which branch that is.`);
+  if (target !== id && target !== url.hostname) {
+    // The target is not repeated, in case a whole connection string was pasted.
+    throw new Error(`--target does not match DATABASE_URL_UNPOOLED, which points to ${id}. Nothing was changed.`);
   }
-  const connectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL_UNPOOLED and DATABASE_URL are both missing.");
+}
+
+function readTarget() {
+  try {
+    return parseArgs({ options: { target: { type: "string" } } }).values.target;
+  } catch {
+    // Node's message repeats what was typed, which could be a connection string.
+    throw new Error("the options were not understood. Use: npm run db:migrate -- --target <Neon endpoint ID>");
+  }
+}
+
+async function main() {
+  const target = readTarget();
+  const connectionString = process.env.DATABASE_URL_UNPOOLED;
+  assertTarget(connectionString, target, process.env);
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 15_000 });
   try {
     await client.connect();

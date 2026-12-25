@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +7,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from "vitest";
 import { analyzeCsv } from "@/engine/analyze";
 import { parseCsv } from "@/engine/parse";
-import { findDestructive, migrate } from "../../scripts/migrate.mjs";
+import { assertTarget, findDestructive, migrate } from "../../scripts/migrate.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url && process.env.CI) throw new Error("TEST_DATABASE_URL is required in CI.");
@@ -19,6 +20,51 @@ describe("migration safety", () => {
     "refuses %s", (sql) => expect(findDestructive(sql)).not.toBeNull());
   it("ignores comments and protective triggers", () => {
     expect(findDestructive("-- drop table homes\ncreate trigger t before truncate on homes execute function f();")).toBeNull();
+  });
+});
+
+describe("choosing a database to migrate", () => {
+  const direct = "postgresql://user:hunter2@ep-dev-123.us-east-1.aws.neon.tech/secret_db";
+  const refusal = (connection: string | undefined, target?: string, env = {}) => {
+    try {
+      assertTarget(connection, target, env);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return null;
+  };
+  it("accepts only the database that was named", () => {
+    expect(refusal(direct, "ep-dev-123")).toBeNull();
+    expect(refusal(direct, "ep-dev-123.us-east-1.aws.neon.tech")).toBeNull();
+    expect(refusal(direct)).toContain("name the database");
+    expect(refusal(direct, "ep-dev")).toContain("Nothing was changed");
+    expect(refusal(direct, "ep-prod-456")).toContain("Nothing was changed");
+  });
+  it("refuses builds, the pooled connection and a hidden host", () => {
+    expect(refusal(direct, "ep-dev-123", { CI: "1" })).toContain("never by a build");
+    expect(refusal(direct.replace("123.", "123-pooler."), "ep-dev-123-pooler")).toContain("direct connection");
+    expect(refusal(`${direct}?host=ep-prod-456`, "ep-dev-123")).toContain("override its host");
+  });
+  it("never repeats credentials", () => {
+    for (const message of [refusal(direct), refusal(direct, "x"), refusal(direct, `${direct}?x`), refusal("user:hunter2@secret_db"), refusal(undefined)]) {
+      expect(message).toBeTruthy();
+      expect(message).not.toMatch(/hunter2|secret_db/);
+    }
+  });
+  it.each([["--taget", "ep-dev-123"], ["--target"], ["postgresql://user:hunter2@host/secret_db"]])(
+    "explains mistyped options without repeating them (%#)", (...args) => {
+      const { status, stderr } = spawnSync(process.execPath, ["scripts/migrate.mjs", ...args], {
+        encoding: "utf8", env: { ...process.env, DATABASE_URL_UNPOOLED: undefined },
+      });
+      expect(status).toBe(1);
+      expect(stderr).toContain("options were not understood");
+      expect(stderr).not.toMatch(/could not connect|hunter2|secret_db/);
+    });
+  it("is not part of any build script", async () => {
+    const { scripts } = JSON.parse(await readFile("package.json", "utf8"));
+    for (const name of ["prebuild", "build", "postbuild", "vercel-build", "postinstall"]) {
+      expect(scripts[name] ?? "", name).not.toContain("migrate");
+    }
   });
 });
 
