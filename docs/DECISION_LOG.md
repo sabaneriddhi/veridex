@@ -17,12 +17,16 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 9. **Decision:** Copy values between records only when their physical details agree. **Options:** trust the address alone; require details to match. **Why:** Two units can share an address with no unit number. Copying between them would create a false record that looks verified.
 10. **Decision:** Reject any row whose column count differs from the header. **Options:** try to repair it; allow spare blank cells; reject. **Why:** An unquoted comma in a price shifts every later value, and a repair would be a guess. Rejected rows stay visible with the reason.
 11. **Decision:** Check cities and ZIPs against real places. **Options:** state-level ranges only; the file's own evidence; a list of real ZIPs. **Why:** State ranges accepted a Houston ZIP for a Dallas home. The list also stops one real city being "corrected" into another.
+12. **Decision:** Keep what arrived, what the engine concluded and what people decided in separate tables that are never overwritten. **Options:** one table edited in place; separate layers. **Why:** A bad import can be rolled back without losing originals or review work, and every value can be traced.
+13. **Decision:** Let Postgres enforce the rules, with plain SQL migrations. **Options:** an ORM with checks in the app; database constraints and triggers. **Why:** Code can forget to write an audit entry. A trigger cannot. It also leaves one less library to explain.
+14. **Decision:** Run migrations in the production build. **Options:** run by hand; run on deploy. **Why:** The schema and code ship together, and nobody has to copy a database password.
 
 ## Assumptions
 
 - At least three unambiguous dates, with none against, are needed before a file's day and month order is inferred.
 - Dates with dashes are day-first and dates with slashes are month-first. Every unambiguous date in the file fits this. 39 dates could be read either way.
 - A price under $10,000, over $20 million, made only of nines (seven or more), or far from the estimated value is not believable. Square footage must be 300 to 20,000. These limits are judgment calls and live in `src/engine/rules.ts`.
+- Triggers stop mistakes, not a determined database owner, who could switch them off.
 - Missing year built, lot size, property type, status or listing date does not send a record to review. Location, price, beds, baths and square footage do.
 - "In the future" is judged by today's date in US Eastern time, so the three future-dated listings will stop being flagged as those days pass.
 

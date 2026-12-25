@@ -245,6 +245,7 @@ describe("files that cannot be read", () => {
     ["name,phone\nA,1", "no column for: address, city, state, list_price"],
     [`${HEADER}\n"R1,P1`, "quotation mark"],
     ["PK\u0003\u0004abc", "Excel"],
+    [`${HEADER}\nR1\0`, "binary data"],
   ])("explains why (%#)", (text, message) => expect(() => analyzeCsv(text, TODAY)).toThrow(message));
 
   it("limits the number of records", () => {

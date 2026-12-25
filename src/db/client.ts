@@ -16,6 +16,16 @@ export function getPool(): Pool {
 
 export type DatabaseStatus = "ok" | "not configured" | "unreachable";
 
+/** The newest migration applied, or null if there is none. */
+export async function schemaVersion(): Promise<string | null> {
+  try {
+    const { rows } = await getPool().query("select max(name) as name from schema_migrations");
+    return rows[0]?.name?.replace(/\.sql$/, "") ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Reports whether the database answers, without revealing anything about it. */
 export async function databaseStatus(): Promise<DatabaseStatus> {
   if (!process.env.DATABASE_URL) return "not configured";

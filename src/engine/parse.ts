@@ -33,13 +33,14 @@ const REQUIRED: Column[] = ["address", "city", "state", "list_price"];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export type ParsedRow = { row: number; raw: RawRow; misaligned: boolean; fingerprint: string };
-export type ParsedFile = { rows: ParsedRow[]; columns: Set<Column>; ignored: string[] };
+export type ParsedRow = { row: number; cells: string[]; raw: RawRow; misaligned: boolean; fingerprint: string };
+export type ParsedFile = { headers: string[]; rows: ParsedRow[]; columns: Set<Column>; ignored: string[] };
 
 export function parseCsv(text: string): ParsedFile {
   if (text.startsWith("PK\u0003\u0004")) {
     throw new ImportError("This looks like an Excel workbook. Save it as CSV and upload that file.");
   }
+  if (text.includes("\0")) throw new ImportError("This file contains binary data. Save it as a plain CSV and try again.");
   const { data, errors } = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false });
   const badQuote = errors.find((e) => e.type === "Quotes");
   if (badQuote) {
@@ -73,14 +74,14 @@ export function parseCsv(text: string): ParsedFile {
       if (column) raw[column] = cells[i] ?? "";
     });
     return {
-      row, raw,
+      row, cells, raw,
       // Even one spare blank cell can mean an unquoted comma pushed the values sideways.
       misaligned: cells.length !== headers.length,
       fingerprint: JSON.stringify(cells.map((c) => c.trim())),
     };
   });
   const ignored = headers.filter((h, i) => mapping[i] === null && h.trim() !== "");
-  return { rows, columns, ignored };
+  return { headers, rows, columns, ignored };
 }
 
 /** Exact names win over aliases, and each column is used once. */
