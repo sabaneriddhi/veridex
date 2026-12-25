@@ -148,9 +148,13 @@ describe("a pile of records at one address", () => {
   it.each([
     ["different prices", (i: number) => line("10 Oak St", "Tampa", "FL", "33602", `${200_000 + i},3,2,${1_000 + i},S${i},2026-05-31`)],
     ["nearly equal streets", (i: number) => line(`10 Oakwood${letters(i)} St`)],
-  ])("stays small with %s", (_, make) => {
+    ["unrelated streets", (i: number) => line(`10 ${letters(i)}${letters(i * 7)} St`)],
+  ])("stays small and quick with %s", (_, make) => {
+    const started = performance.now();
     const p = analyze(...Array.from({ length: 3_000 }, (_, i) => make(i)));
-    expect(p.totals.review).toBe(3_000);
+    // An ordinary file this long takes well under 0.1 seconds. The margin is for slow test machines.
+    expect(performance.now() - started).toBeLessThan(2_500);
+    expect(p.totals.records).toBe(3_000);
     expect(JSON.stringify(p).length).toBeLessThan(4_500_000); // The most Vercel lets a function return.
   }, 20_000);
 });

@@ -142,10 +142,10 @@ const NAMES: Record<TrustedFieldName, string> = {
   repair_estimate: "repair cost", rent_estimate_monthly: "monthly rent",
 };
 
-/** "a, b, c", cut short when there are many. */
-export function listed(items: string[]): string {
+/** "a, b, c", cut short when there are many. Only the items shown are formatted. */
+export function listed<T>(items: T[], format: (item: T) => string = String): string {
   const max = LIMITS.listed.inMessage;
-  return items.slice(0, max).join(", ") + (items.length > max ? ` and ${(items.length - max).toLocaleString("en-US")} more` : "");
+  return items.slice(0, max).map(format).join(", ") + (items.length > max ? ` and ${(items.length - max).toLocaleString("en-US")} more` : "");
 }
 
 /** The issue that sends a conflict to a person. `who` is what disagrees, such as "Records at this address". */
@@ -154,7 +154,7 @@ export function conflictIssue({ field, values }: Conflict, original: Value, who:
   return {
     code: field === "list_price" ? "price_conflict" : "detail_conflict",
     outcome: "review", field, original: String(original), value: null,
-    reason: `${who} disagree on ${NAMES[field]}: ${listed(values.map((v) => formatValue(field, v)))}.${why}`,
+    reason: `${who} disagree on ${NAMES[field]}: ${listed(values, (v) => formatValue(field, v))}.${why}`,
   };
 }
 
@@ -193,7 +193,9 @@ export function trustedHomes(records: PreviewRecord[], others: OtherRecord[] = [
   for (const r of records) {
     if (isCopy(r) || r.status === "rejected") continue;
     const first = Math.min(r.row, ...r.duplicateRows);
-    homes.set(first, [...(homes.get(first) ?? []), r]);
+    const home = homes.get(first);
+    if (home) home.push(r);
+    else homes.set(first, [r]);
   }
   const firstRow = new Map(records.map((r) => [r.row, Math.min(r.row, ...r.duplicateRows)]));
   for (const other of others) homes.get(firstRow.get(other.row) ?? -1)?.push(other);

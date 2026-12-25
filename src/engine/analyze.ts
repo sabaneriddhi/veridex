@@ -20,6 +20,7 @@ export function analyzeCsv(text: string, today: string): Preview {
     else copyOf.set(row, first);
   }
   const rows = parsed.rows.filter((r) => !copyOf.has(r.row));
+  const rowsOf = new Map<Working[], number[]>();
   const sourceOf = (raw: RawRow) => normalizeLabel(raw.source ?? "");
   const orders = dateOrdersBySource(
     rows.filter((r) => !r.misaligned).map(({ raw }) => ({ source: sourceOf(raw), value: raw.listed_date ?? "" })));
@@ -44,6 +45,7 @@ export function analyzeCsv(text: string, today: string): Preview {
   for (const records of homes.values()) reconcileHome(records);
   flagPossibleDuplicates(homes);
 
+  for (const home of homes.values()) rowsOf.set(home, home.map((r) => r.row));
   const homeOf = new Map([...homes.values()].flatMap((home) => home.map((r) => [r.row, home] as const)));
   const unique: PreviewRecord[] = working.map(({ row, clean, issues }, i) => ({
     row,
@@ -51,7 +53,7 @@ export function analyzeCsv(text: string, today: string): Preview {
     clean,
     issues,
     status: statusOf(issues),
-    duplicateRows: otherRows((homeOf.get(row) ?? []).map((r) => r.row), row),
+    duplicateRows: otherRows(rowsOf.get(homeOf.get(row)!) ?? [], row),
   }));
 
   const byRow = new Map(unique.map((r) => [r.row, r]));
@@ -61,7 +63,8 @@ export function analyzeCsv(text: string, today: string): Preview {
 }
 
 /** Rows of the same home, in file order. The first is always kept, because it identifies the home. */
-export const otherRows = (rows: number[], row: number) => rows.filter((r) => r !== row).slice(0, LIMITS.listed.rows);
+export const otherRows = (rows: number[], row: number) =>
+  rows.slice(0, LIMITS.listed.rows + 1).filter((r) => r !== row).slice(0, LIMITS.listed.rows);
 
 /** Counts everything a preview reports, from its records alone, so a saved import adds up the same way. */
 export function assemblePreview(records: PreviewRecord[], notices: string[]): Preview {
