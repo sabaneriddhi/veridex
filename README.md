@@ -39,6 +39,17 @@ Every file shows its **quality by source**, saved or not: record counts, complet
 
 On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
 
+Every home has a **trust score** out of 100. It starts at 100, and the list of deductions always adds up to the difference:
+
+| Part | Most it can lose | What costs points |
+| --- | --- | --- |
+| Completeness | 40 | A needed value is not known: 16 for the price, 4 for any other |
+| Agreement | 30 | Records disagree and nobody has settled it: 25 for the price, 10 for any other value |
+| Open questions | 15 | Another question is waiting for a person: 10 if it is about which home this is, 5 otherwise |
+| Source reliability | 15 | The average rating of its sources in this file: none at 100, all 15 at 50 or below, and 7 if none has enough records to be rated |
+
+Answering a question gives its points back. The score is worked out when a page opens and is never stored.
+
 A saved import offers two CSV downloads: its trusted homes, or all of its homes with undecided values left blank and named in the last column. Both include reviewers' corrections and leave out anything from rolled back files.
 
 A wrong or outdated file can be rolled back from its page, with a name and a reason. Its values stop counting everywhere, but the file, its records and its decisions are kept. A rollback cannot be undone, though the same file can be imported again.
@@ -58,6 +69,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/trust.ts` | Chooses the trusted value for each home, or asks a person |
 | `src/engine/quality.ts` | Measures sources and imports, and works out trust scores |
+| `src/engine/score.ts` | Works out each home's trust score, with a reason for every point lost |
 | `src/engine/export.ts` | Writes homes as CSV |
 | `src/engine/decision.ts` | Checks a value typed by a reviewer |
 | `src/engine/rules.ts` | Every threshold, in one place |
@@ -210,7 +222,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - A believable wrong number is noticed only if another record of the home disagrees.
 - "10A Oak St" and "10 Oak St Unit A" are treated as two homes, and nothing asks whether they are one.
 - An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
-- The trust score's weights are a judgment call. It measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
+- A home's trust score says how complete, consistent and settled its record is, not that it is true. One tidy record that nothing contradicts scores high, even if it is wrong.
+- The points in both trust scores are a judgment call, and live in `src/engine/rules.ts`. A source's score measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
 - The data quality page covers the newest imports, up to 10,000 records, and says when older ones are left out.
 - Layouts were checked in Chrome's phone and tablet emulation, from 320 pixels wide, with touch input. They have not been tried on a real iPhone or Android phone.
 - A decision applies to that home in every import.

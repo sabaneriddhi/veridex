@@ -4,7 +4,7 @@ import { decidedValue, isCopy, isPlace, trustedHomes, type Evidence, type OtherR
 import type { Field, Issue, IssueCode, PreviewRecord } from "./types";
 
 /** What a usable record needs. Other columns are welcome, but nobody is asked about them when they are blank. */
-const NEEDED = ["address", "city", "state", "zip", "list_price", "beds", "baths", "sqft"] as const satisfies readonly Field[];
+export const NEEDED = ["address", "city", "state", "zip", "list_price", "beds", "baths", "sqft"] as const satisfies readonly Field[];
 
 /** These say how records relate to each other, not that a source wrote something wrong. */
 const BETWEEN_RECORDS = new Set<IssueCode>(["price_conflict", "detail_conflict", "possible_duplicate", "unit_missing", "duplicate_row"]);

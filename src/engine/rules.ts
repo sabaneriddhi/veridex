@@ -23,6 +23,19 @@ export const LIMITS = {
   /** The trust score's points, which add up to 100, how many records a source needs to
    * get one, and the difference below which scores are called close. */
   quality: { minRecords: 10, weights: { complete: 30, correct: 30, agreed: 25, unique: 15 }, closeScores: 5 },
+  /** A property's trust score starts at 100. Each part can lose at most the points given in `parts`. */
+  propertyScore: {
+    parts: { complete: 40, consistent: 30, resolved: 15, sources: 15 },
+    missing: { price: 16, other: 4 },
+    disagreement: { price: 25, other: 10 },
+    /** A doubt about which home it is matters more than one about a detail. */
+    question: { place: 10, other: 5 },
+    /** A source rated this low costs every source point. One rated 100 costs none. */
+    worstSource: 50,
+    /** Taken when no source can be rated. Half, because nothing is known for or against them. */
+    unrated: 7,
+    bands: { high: 90, fair: 70 },
+  },
 } as const;
 
 export const ISSUE_LABELS: Record<IssueCode, string> = {

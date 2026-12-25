@@ -88,7 +88,7 @@ export function ImportPreview({ name, preview, note, action, others, hideHomes, 
         </ul>
       )}
 
-      {!hideHomes && <TrustedHomes records={records} others={others} importId={importId} />}
+      {!hideHomes && <TrustedHomes records={records} others={others} importId={importId} quality={quality} />}
 
       {quality.length > 0 && (
         <section id="quality" className="mt-10 scroll-mt-4">
