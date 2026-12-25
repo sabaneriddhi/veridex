@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import type { Preview } from "@/engine/types";
 import { ImportPreview } from "./import-preview";
+import { SaveImport } from "./save-import";
 
 type State =
   | { step: "choose"; error?: string }
   | { step: "reading"; name: string }
-  | { step: "done"; name: string; preview: Preview };
+  | { step: "done"; name: string; preview: Preview; file: Blob };
 
 export function ImportWorkspace() {
   const [state, setState] = useState<State>({ step: "choose" });
@@ -18,10 +19,11 @@ export function ImportWorkspace() {
     setState({ step: "reading", name });
     try {
       const body = new FormData();
-      body.set("file", await getFile(), name);
+      const file = await getFile();
+      body.set("file", file, name);
       const res = await fetch("/api/imports/preview", { method: "POST", body });
       const data = await res.json().catch(() => null);
-      if (res.ok && data) setState({ step: "done", name, preview: data });
+      if (res.ok && data) setState({ step: "done", name, preview: data, file });
       else if (res.status === 413) setState({ step: "choose", error: "This file is larger than the 2 MB limit." });
       else setState({ step: "choose", error: data?.error ?? "The file could not be read. Try again." });
     } catch {
@@ -40,7 +42,18 @@ export function ImportWorkspace() {
     });
 
   if (state.step === "done") {
-    return <ImportPreview name={state.name} preview={state.preview} onReset={() => setState({ step: "choose" })} />;
+    return (
+      <ImportPreview
+        name={state.name} preview={state.preview} note="Preview only. Nothing has been saved yet."
+        action={
+          <button type="button" onClick={() => setState({ step: "choose" })} className="rounded-md border border-muted px-4 py-2 font-medium">
+            Check another file
+          </button>
+        }
+      >
+        <SaveImport name={state.name} file={state.file} />
+      </ImportPreview>
+    );
   }
 
   const reading = state.step === "reading";
@@ -48,7 +61,7 @@ export function ImportWorkspace() {
     <div className="mx-auto max-w-2xl">
       <h1 className="text-3xl font-semibold tracking-tight text-balance">Check a property file</h1>
       <p className="mt-3 leading-relaxed text-muted">
-        Upload a CSV to see what can be fixed automatically and what needs a person to decide. Nothing is saved.
+        Upload a CSV to see what can be fixed automatically and what needs a person to decide. Nothing is saved until you choose to.
       </p>
 
       <div

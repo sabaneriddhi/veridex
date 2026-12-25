@@ -16,9 +16,10 @@ Built in milestones. Each one is tested before the next starts.
 
 - [x] Project setup, health check, tests, CI and first deployment
 - [x] Rules engine: normalize, validate, match, and fill gaps from duplicates
-- [x] CSV upload and preview (nothing is saved yet)
+- [x] CSV upload and preview
 - [x] Database schema with protected originals and automatic audit history
-- [ ] Saved imports, and one trusted record per home
+- [x] Saved imports, with every original row kept and linked to its import
+- [ ] One trusted record per home
 - [ ] Results screen with quality by source
 - [ ] Review queue and record history
 - [ ] Export and import rollback
@@ -27,6 +28,8 @@ Built in milestones. Each one is tested before the next starts.
 ## Try it
 
 Open the live URL and choose **Try the sample file**, or upload your own CSV. The preview shows what was fixed, what was filled from a duplicate, and what a person still has to decide. Open any record to see each change and the reason for it.
+
+Nothing is saved until you enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts yet, so names are not checked and anyone with the link can open the import. Do not save files with private data.
 
 Files need address, city, state and price columns. Common alternative names such as "Zip Code" or "Bedrooms" are recognized. The limit is 3,000 records or 2 MB.
 
@@ -43,7 +46,10 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/rules.ts` | Every threshold, in one place |
 | `src/engine/analyze.ts` | Runs the steps in order and builds the preview |
-| `src/app/api/imports/preview` | Upload endpoint |
+| `src/app/api/imports/preview` | Checks an uploaded file without saving it |
+| `src/app/api/imports` | Checks an uploaded file again and saves it |
+| `src/app/imports/[id]` | A saved import, read from the database |
+| `src/db/imports.ts` | Saves an import in one transaction, and reads it back |
 | `migrations` | Database schema, as plain SQL |
 | `scripts/migrate.mjs` | Applies new migrations, once each |
 | `src/components` | Upload and preview screens |
@@ -137,7 +143,9 @@ docker run --rm -d -p 5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
 TEST_DATABASE_URL=postgresql://postgres@localhost:5433/postgres npm test
 ```
 
-The tests cover each cleaning rule, duplicate matching, apartment units, shifted and malformed rows, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
+The database tests save files through the real endpoint and check that every value reads back unchanged, that a failed save leaves nothing behind, and that a file sent twice is stored once.
+
+The other tests cover each cleaning rule, duplicate matching, apartment units, shifted and malformed rows, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
 
 ## Data
 
@@ -147,6 +155,7 @@ The tests cover each cleaning rule, duplicate matching, apartment units, shifted
 
 - City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
 - An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
+- Anyone who can open the site can save an import, and nothing limits how many.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.
 
 ## More

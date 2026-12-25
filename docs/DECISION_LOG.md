@@ -20,6 +20,8 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 12. **Decision:** Keep what arrived, what the engine concluded and what people decided in separate tables that are never overwritten. **Options:** one table edited in place; separate layers. **Why:** A bad import can be rolled back without losing originals or review work, and every value can be traced.
 13. **Decision:** Let Postgres enforce the rules, with plain SQL migrations. **Options:** an ORM with checks in the app; database constraints and triggers. **Why:** Code can forget to write an audit entry. A trigger cannot. It also leaves one less library to explain.
 14. **Decision:** Run migrations by hand, naming the target database. **Options:** run on deploy; run by hand. **Why:** The first version ran them in the production build, so any push could change live data. Now a person has to choose to. The cost is remembering to migrate before deploying code that needs it.
+15. **Decision:** Analyze the file again when it is saved. **Options:** store the preview the browser sends back; analyze on the server. **Why:** A browser can send anything. The saved result comes from the file itself, and all of it is stored or none of it.
+16. **Decision:** Open saved imports by link, with no public list. **Options:** list every import; link only. **Why:** There are no accounts yet, so a list would show everyone's files to anyone who visits.
 
 ## Assumptions
 

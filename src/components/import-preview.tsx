@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { IssueCode, Preview, RecordStatus } from "@/engine/types";
 import { RecordItem } from "./record-item";
 
@@ -12,9 +12,9 @@ const STATUSES: { status: RecordStatus; label: string; tone: string }[] = [
   { status: "rejected", label: "Rejected", tone: "text-bad" },
 ];
 
-type Props = { name: string; preview: Preview; onReset: () => void };
+type Props = { name: string; preview: Preview; note: string; action: ReactNode; children?: ReactNode };
 
-export function ImportPreview({ name, preview, onReset }: Props) {
+export function ImportPreview({ name, preview, note, action, children }: Props) {
   const { totals, issues, notices, records } = preview;
   const [status, setStatus] = useState<RecordStatus | null>(totals.review > 0 ? "review" : null);
   const [code, setCode] = useState<IssueCode | null>(null);
@@ -46,12 +46,11 @@ export function ImportPreview({ name, preview, onReset }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{name}</h1>
-          <p className="mt-1 text-muted">Preview only. Nothing has been saved.</p>
+          <p className="mt-1 text-muted">{note}</p>
         </div>
-        <button type="button" onClick={onReset} className="rounded-md border border-muted px-4 py-2 font-medium">
-          Check another file
-        </button>
+        {action}
       </div>
+      {children}
 
       <p className="mt-6 max-w-2xl text-lg leading-relaxed">
         {totals.records.toLocaleString("en-US")} records describe {totals.homes.toLocaleString("en-US")} homes

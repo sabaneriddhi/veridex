@@ -54,18 +54,26 @@ export function analyzeCsv(text: string, today: string): Preview {
   const byRow = new Map(unique.map((r) => [r.row, r]));
   const records = parsed.rows.map(({ row }) => byRow.get(row) ?? copyRecord(row, byRow.get(copyOf.get(row)!)!));
 
+  return assemblePreview(records, [...copyNotice(copyOf.size), ...fileNotices(rows, homeOf, columns, ignored)]);
+}
+
+/** Counts everything a preview reports, from its records alone, so a saved import adds up the same way. */
+export function assemblePreview(records: PreviewRecord[], notices: string[]): Preview {
   const count = (status: RecordStatus) => records.filter((r) => r.status === status).length;
+  const unique = records.filter((r) => !r.issues.some((i) => i.code === "duplicate_row"));
+  const placed = unique.filter((r) => r.status !== "rejected");
+  const homes = placed.filter((r) => r.duplicateRows.every((row) => row > r.row)); // The first record of each home.
   return {
     totals: {
       records: records.length,
-      homes: homes.size,
-      duplicatedHomes: [...homes.values()].filter((h) => h.length > 1).length,
-      extraRecords: usable.length - homes.size,
-      copiedRows: copyOf.size,
+      homes: homes.length,
+      duplicatedHomes: homes.filter((r) => r.duplicateRows.length > 0).length,
+      extraRecords: placed.length - homes.length,
+      copiedRows: records.length - unique.length,
       clean: count("clean"), fixed: count("fixed"), review: count("review"), rejected: count("rejected"),
     },
     issues: summarize(records),
-    notices: [...copyNotice(copyOf.size), ...fileNotices(rows, homeOf, columns, ignored)],
+    notices,
     records,
   };
 }

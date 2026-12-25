@@ -77,14 +77,18 @@ export function checkZipAgainstCity(records: Working[]): void {
   }
 }
 
+/** Identifies a home by its full address. Null without one, because then a person has to place the record. */
+export function homeKey({ address, city, state }: CleanRecord): string | null {
+  return address && city && state ? `${address}|${city}|${state}`.toLowerCase() : null;
+}
+
 /** Two records are the same home only if address, city and state all match. IDs are never used. */
 export function groupByHome(records: Working[]): Map<string, Working[]> {
   const homes = new Map<string, Working[]>();
   for (const record of records) {
-    const { address, city, state } = record.clean;
-    if (!record.usable || !address) continue;
+    if (!record.usable || !record.clean.address) continue;
     // Without a full location, a record stays on its own until a person places it.
-    const key = city && state ? `${address}|${city}|${state}`.toLowerCase() : `row ${record.row}`;
+    const key = homeKey(record.clean) ?? `row ${record.row}`;
     homes.set(key, [...(homes.get(key) ?? []), record]);
   }
   return homes;
