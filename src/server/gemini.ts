@@ -26,6 +26,11 @@ export const isConfigured = () => apiKey() !== null;
 export async function answer(turns: Turn[], facts: Facts, scope: "all" | "import"): Promise<string> {
   const key = apiKey();
   if (!key) throw new AskError("not configured");
+  const mistake = mistakeIn(key);
+  if (mistake) {
+    console.error("GEMINI_API_KEY cannot be used:", mistake);
+    throw new AskError("bad key");
+  }
   const ai = new GoogleGenAI({ apiKey: key });
   const system = instructions(facts, scope);
   const deadline = Date.now() + TOTAL_MS;
@@ -67,6 +72,14 @@ async function converse(ai: GoogleGenAI, model: string, system: string, turns: T
       type: "function_result" as const, name: call.name, call_id: call.id, result: JSON.stringify(lookUp(facts, call.name, call.arguments)),
     })));
   }
+}
+
+/** What was pasted instead of a key, for the server log. It describes the value and never repeats it. */
+function mistakeIn(key: string): string | null {
+  if (key === "GEMINI_API_KEY") return "its value is its own name. Paste the key from Google AI Studio as the value.";
+  if (key.includes("=")) return "its value contains '='. Paste only the key, without the name.";
+  if (!/^[\w.-]+$/.test(key)) return "its value has quotes, spaces or other characters that keys do not have.";
+  return null;
 }
 
 function problemOf(error: unknown): Problem {

@@ -139,7 +139,9 @@ Answers come from Google's `gemini-3.8-flash`, through the official `@google/gen
 The key, `GEMINI_API_KEY`, is read only on the server. To set it up, create a key at https://aistudio.google.com/apikey, then:
 
 - **Locally:** add the line `GEMINI_API_KEY=` followed by the key to `.env.local`, and restart `npm run dev`.
-- **On Vercel:** add it in **Settings → Environment Variables** for Production, as a sensitive variable, and redeploy.
+- **On Vercel:** in **Settings → Environment Variables**, put `GEMINI_API_KEY` in the name box and the key itself in the value box, for Production, as a sensitive variable. Then redeploy.
+
+If the chat says it is not set up correctly, Google refused the key. The log in Vercel says why, without showing the key.
 
 Without a key, the chat says it is not set up, and everything else works.
 

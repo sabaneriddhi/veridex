@@ -96,6 +96,17 @@ describe("talking to Gemini", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("says in the log what was pasted instead of a key, without repeating it or calling Google", async () => {
+    for (const [value, hint] of [["GEMINI_API_KEY", "its own name"], ["GEMINI_API_KEY=abc123", "'='"], ['"abc123"', "quotes"], ["abc 123", "spaces"], ["••••••", "other characters"]]) {
+      log.mockClear();
+      vi.stubEnv("GEMINI_API_KEY", value);
+      expect(await problem(ask("Hi")), value).toBe("bad key");
+      expect(log.mock.calls.flat().join(" ")).toContain(hint);
+      expect(log.mock.calls.flat().join(" ")).not.toMatch(/abc|123|•/);
+    }
+    expect(sent).toHaveLength(0);
+  });
+
   it("logs the kind of problem, but never the key, the question or Google's message", async () => {
     answers = [fails(503)];
     await problem(ask("Is 12 Oak St haunted?"));
