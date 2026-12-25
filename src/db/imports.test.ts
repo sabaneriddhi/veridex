@@ -8,6 +8,7 @@ import { analyzeCsv } from "@/engine/analyze";
 import { parseCsv } from "@/engine/parse";
 import { trustedHomes } from "@/engine/trust";
 import type { Preview } from "@/engine/types";
+import { COOKIE, createSession } from "@/server/access";
 import { migrate } from "../../scripts/migrate.mjs";
 import { getPool } from "./client";
 import { loadImport } from "./imports";
@@ -18,11 +19,14 @@ if (server && !["localhost", "127.0.0.1"].includes(new URL(server).hostname)) {
   throw new Error("Database tests only run against a local database.");
 }
 
+vi.stubEnv("VERIDEX_PASSCODE", "a passcode only for tests");
+const signedIn = () => ({ cookie: `${COOKIE}=${createSession()}` });
+
 const save = (content: BlobPart, importedBy: string | null = "Sam", name = "test.csv") => {
   const body = new FormData();
   body.set("file", new File([content], name));
   if (importedBy !== null) body.set("importedBy", importedBy);
-  return POST(new Request("http://test/api/imports", { method: "POST", body }));
+  return POST(new Request("http://test/api/imports", { method: "POST", body, headers: signedIn() }));
 };
 /** Saved issues also have an ID, which a preview does not. */
 const withoutIds = (preview: Preview): Preview => ({
@@ -34,7 +38,7 @@ const file = (...rows: string[]) => [HEADER, ...rows].join("\n");
 afterEach(() => vi.restoreAllMocks());
 
 describe("POST /api/imports without a working database", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => vi.stubEnv("DATABASE_URL", undefined));
 
   it("needs a name and a readable file", async () => {
     vi.stubEnv("DATABASE_URL", "");
@@ -53,7 +57,7 @@ describe("POST /api/imports without a working database", () => {
     const body = new FormData();
     body.set("file", new File([file("R1,1 Oak St,Dallas,TX,75236,200000,3,2,1500,MLS,")], "x.csv"));
     body.set("importedBy", "Sam");
-    const res = await route.POST(new Request("http://test", { method: "POST", body }));
+    const res = await route.POST(new Request("http://test", { method: "POST", body, headers: signedIn() }));
     expect(res.status).toBe(503);
     expect((await res.text()) + JSON.stringify(log.mock.calls)).not.toMatch(/hunter2|127\.0\.0\.1|secret_db/);
   });

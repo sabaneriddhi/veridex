@@ -28,6 +28,8 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 20. **Decision:** Ask one question per home and field. **Options:** one per flagged record; one per home and field. **Why:** Four records that disagree on a price are one problem. The answer is saved against each flagged record, so the audit history stays complete.
 21. **Decision:** Refuse an answer if the question changed after the page was opened. **Options:** last answer wins; refuse and show the latest. **Why:** Two reviewers could otherwise overwrite each other without knowing.
 22. **Decision:** Let a reviewer enter an unusual value, but not an impossible one. **Options:** apply the same limits as the import; accept anything; check only that it is possible. **Why:** A person may know that a $25 million price is right. Nobody can be right about a ZIP from another state.
+23. **Decision:** Protect writing with one shared passcode and leave reading public. **Options:** accounts; a passcode for the whole site; a passcode for writing. **Why:** The demo has to open without signing in, but strangers must not be able to put homes in doubt. Accounts would take longer than the build window allows.
+24. **Decision:** Turn writing off when no passcode is set. **Options:** allow writing; turn it off. **Why:** A missing setting should never open the database to everyone.
 
 ## Assumptions
 

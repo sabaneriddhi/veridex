@@ -1,11 +1,14 @@
 import { getPool } from "@/db/client";
 import { saveAnswer, type Answer } from "@/db/decisions";
+import { refuseWithoutAccess } from "@/server/access";
 import { plainText, refuse } from "../../upload";
 
 const ACTIONS = ["approve", "edit", "reject", "reopen"];
 
 /** Saves a reviewer's answer to one question. */
 export async function POST(request: Request, { params }: RouteContext<"/api/imports/[id]/decisions">) {
+  const refusal = refuseWithoutAccess(request);
+  if (refusal) return refusal;
   const { id } = await params;
   const text = await request.text().catch(() => "");
   if (text.length > 100_000) return refuse("This request is too large.", 413);

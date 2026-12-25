@@ -1,10 +1,13 @@
 import { getPool } from "@/db/client";
 import { saveImport } from "@/db/imports";
 import { ImportError } from "@/engine/parse";
+import { refuseWithoutAccess } from "@/server/access";
 import { plainText, readUpload, refuse, usToday } from "./upload";
 
 /** Saves an uploaded CSV. The file is analyzed again here, so nothing the browser computed is trusted. */
 export async function POST(request: Request) {
+  const refusal = refuseWithoutAccess(request);
+  if (refusal) return refusal;
   const upload = await readUpload(request);
   if (upload instanceof Response) return upload;
   const importedBy = plainText(upload.form.get("importedBy"), 80);

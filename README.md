@@ -29,7 +29,9 @@ Built in milestones. Each one is tested before the next starts.
 
 Open the live URL and choose **Try the sample file**, or upload your own CSV. The preview shows what was fixed, what was filled from a duplicate, and what a person still has to decide. Open any record to see each change and the reason for it.
 
-Nothing is saved until you enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts yet, so names are not checked and anyone with the link can open the import. Do not save files with private data.
+Anyone can check files and read saved imports. Saving and deciding need the team passcode.
+
+Nothing is saved until you unlock the page, enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts, so names are not checked, and anyone with the link can read the import. Do not save files with private data.
 
 On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
 
@@ -53,6 +55,8 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/app/api/imports/preview` | Checks an uploaded file without saving it |
 | `src/app/api/imports` | Checks an uploaded file again and saves it |
 | `src/app/imports/[id]` | A saved import, read from the database |
+| `src/server/access.ts` | The passcode, sessions, and the check every write goes through |
+| `src/app/api/session` | Unlocks and locks a browser |
 | `src/app/imports/[id]/review` | The review screen |
 | `src/app/api/imports/[id]/decisions` | Saves a reviewer's decision |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
@@ -74,6 +78,14 @@ Records with the same address, city and state are combined, including records fr
 | The address may belong to another home | Asks a person |
 
 Exact copies and rejected rows are not used. When a file is saved, anything in it that contradicts an earlier import is added to `review_queue`. One decision settles a question for the whole home. It is asked again only if a later file brings a value nobody has seen.
+
+### Passcode
+
+One shared passcode, `VERIDEX_PASSCODE`, protects every route that writes. It is read from the environment and never sent to the browser. The right passcode gives a signed cookie that lasts 12 hours and that page scripts cannot read.
+
+- If the passcode is missing or under 16 characters, the site is read-only. Vercel preview deployments have none, because they share the live database.
+- To change it, update the variable in Vercel (**Settings → Environment Variables**) and redeploy. Everyone is signed out.
+- Ten wrong guesses from one address are followed by a ten-minute wait. Each server counts on its own, so a long random passcode is what keeps the site safe: `openssl rand -base64 24`.
 
 ### Database
 
@@ -138,6 +150,7 @@ To connect the database, you need these variables in `.env.local`, which git ign
 | --- | --- |
 | `DATABASE_URL` | The app (pooled connection) |
 | `DATABASE_URL_UNPOOLED` | Database migrations (direct connection) |
+| `VERIDEX_PASSCODE` | Unlocks saving and decisions (at least 16 characters) |
 
 With access to the Vercel project, run:
 
@@ -176,8 +189,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 
 - City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
 - An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
-- Anyone who can open the site can save an import, and nothing limits how many. A false file could put a home's values in doubt for everyone, until that import is rolled back.
-- Anyone with the link to an import can also decide its questions, and a decision applies to that home in every import.
+- Everyone shares one passcode, so names on imports and decisions are taken on trust. A false file could put a home's values in doubt for everyone, until that import is rolled back.
+- A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.

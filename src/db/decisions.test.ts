@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as decidePost } from "@/app/api/imports/[id]/decisions/route";
 import { POST as importPost } from "@/app/api/imports/route";
 import { trustedHomes, type QuestionField } from "@/engine/trust";
+import { COOKIE, createSession } from "@/server/access";
 import { migrate } from "../../scripts/migrate.mjs";
 import { getPool } from "./client";
 import { reviewHistory } from "./decisions";
@@ -16,8 +17,10 @@ if (server && !["localhost", "127.0.0.1"].includes(new URL(server).hostname)) {
   throw new Error("Database tests only run against a local database.");
 }
 
+vi.stubEnv("VERIDEX_PASSCODE", "a passcode only for tests");
+const headers = () => ({ cookie: `${COOKIE}=${createSession()}` });
 const post = (id: string, body: unknown) =>
-  decidePost(new Request("http://test", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+  decidePost(new Request("http://test", { method: "POST", headers: headers(), body: typeof body === "string" ? body : JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
 describe("POST /api/imports/[id]/decisions", () => {
   it("refuses incomplete requests before touching the database", async () => {
@@ -27,7 +30,7 @@ describe("POST /api/imports/[id]/decisions", () => {
       expect((await post(randomUUID(), body)).status).toBe(400);
     }
     expect((await post(randomUUID(), good)).status).toBe(503);
-    vi.unstubAllEnvs();
+    vi.stubEnv("DATABASE_URL", undefined);
   });
 });
 
@@ -59,7 +62,7 @@ describe.skipIf(!server)("reviewing a saved import", () => {
     const body = new FormData();
     body.set("file", new File([content], "test.csv"));
     body.set("importedBy", "Ana");
-    const res = await importPost(new Request("http://test", { method: "POST", body }));
+    const res = await importPost(new Request("http://test", { method: "POST", body, headers: headers() }));
     expect(res.status).toBe(201);
     return (await res.json()).id as string;
   };

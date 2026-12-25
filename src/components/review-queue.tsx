@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import type { HistoryEntry } from "@/db/decisions";
 import { formatDay, formatValue, isPlace, type Decided, type Question, type Value } from "@/engine/trust";
 import type { Field } from "@/engine/types";
+import { AccessPanel, useAccess } from "./access";
 import { FIELD_NAMES } from "./record-item";
 
 const PAGE = 10;
@@ -25,6 +26,8 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
   const [shown, setShown] = useState(PAGE);
   const [message, setMessage] = useState("");
   const [refreshing, startRefresh] = useTransition();
+  const [access, setAccess] = useAccess();
+  const canEdit = access === "unlocked";
 
   const conflicts = open.filter((q) => q.conflict);
   const others = open.filter((q) => !q.conflict);
@@ -49,6 +52,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        if (res.status === 401) setAccess("locked");
         if (res.status === 409) {
           setMessage(data?.error ?? "");
           startRefresh(() => router.refresh());
@@ -69,7 +73,10 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
       <p className="mt-1 text-muted tabular-nums">
         {open.length === 0 ? "Nothing is left to decide." : `${open.length} to decide`}{decided.length > 0 && ` · ${decided.length} decided`}
       </p>
-      <label className="mt-6 block max-w-sm text-sm font-medium">
+      <div className="mt-6 max-w-2xl rounded-lg border border-line bg-panel px-4 py-4">
+        <AccessPanel access={access} onChange={setAccess} purpose="make decisions" />
+      </div>
+      {canEdit && <label className="mt-6 block max-w-sm text-sm font-medium">
         Your name
         <input
           ref={nameInput} value={name} maxLength={80} autoComplete="name" aria-invalid={nameMissing || undefined}
@@ -77,7 +84,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
           className="mt-1 block w-full rounded-md border border-muted bg-panel px-3 py-2 text-base font-normal aria-invalid:border-bad"
         />
         <span className="mt-1 block font-normal text-muted">Saved with each decision, so others can see who made it.</span>
-      </label>
+      </label>}
       <p role="status" className="mt-4 min-h-6 text-sm font-medium text-good">{message}</p>
 
       {open.length > 0 && (
@@ -95,7 +102,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
           {visible.length === 0 && <p className="mt-4 text-muted">Nothing in this group.</p>}
           <ul className="mt-4 space-y-4">
             {/* The issues are part of the key, so a question that changed starts again with an empty form. */}
-            {visible.slice(0, shown).map((q) => <QuestionCard key={`${keyOf(q)}-${q.issueIds.join()}`} question={q} send={send} busy={refreshing} />)}
+            {visible.slice(0, shown).map((q) => <QuestionCard key={`${keyOf(q)}-${q.issueIds.join()}`} question={q} send={send} busy={refreshing} canEdit={canEdit} />)}
           </ul>
           {visible.length > shown && (
             <button type="button" onClick={() => setShown(shown + PAGE)} className="mt-4 w-full rounded-md border border-muted py-2.5 font-medium">
@@ -109,7 +116,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Decided</h2>
           <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-panel">
-            {decided.map((d) => <DecidedRow key={`${keyOf(d)}-${d.decision.id}`} item={d} send={send} busy={refreshing} />)}
+            {decided.map((d) => <DecidedRow key={`${keyOf(d)}-${d.decision.id}`} item={d} send={send} busy={refreshing} canEdit={canEdit} />)}
           </ul>
         </section>
       )}
@@ -118,7 +125,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
   );
 }
 
-function QuestionCard({ question: q, send, busy }: { question: Question; send: Send; busy: boolean }) {
+function QuestionCard({ question: q, send, busy, canEdit }: { question: Question; send: Send; busy: boolean; canEdit: boolean }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -152,12 +159,12 @@ function QuestionCard({ question: q, send, busy }: { question: Question; send: S
                 {c.value === q.suggested && <span className="text-sm font-medium text-good">Suggested</span>}
               </span>
               <span className="mt-1 mb-3 text-sm text-muted">From {c.sources.join(", ")}</span>
-              <button
+              {canEdit && <button
                 type="button" disabled={disabled} onClick={() => answer("approve", String(c.value))}
                 className={`mt-auto rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50 ${c.value === q.suggested ? "bg-accent text-on-accent" : "border border-muted"}`}
               >
                 {place ? "Keep" : "Approve"} {show(q.field, c.value)}
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
@@ -190,7 +197,7 @@ function QuestionCard({ question: q, send, busy }: { question: Question; send: S
       {place && q.candidates.length === 0 && (
         <p className="mt-4 text-sm">This cannot be settled here. Add the missing location to the file and import it again.</p>
       )}
-      {!place && (
+      {canEdit && !place && (
         <form
           onSubmit={(e) => { e.preventDefault(); void answer("edit", text); }}
           className="mt-4 flex flex-wrap items-end gap-3 text-sm"
@@ -208,7 +215,7 @@ function QuestionCard({ question: q, send, busy }: { question: Question; send: S
           </button>
         </form>
       )}
-      {(!place || q.candidates.length > 0) && (
+      {canEdit && (!place || q.candidates.length > 0) && (
         <label className="mt-3 block text-sm font-medium">
           Note <span className="font-normal text-muted">(optional)</span>
           <input
@@ -222,7 +229,7 @@ function QuestionCard({ question: q, send, busy }: { question: Question; send: S
   );
 }
 
-function DecidedRow({ item, send, busy }: { item: Decided; send: Send; busy: boolean }) {
+function DecidedRow({ item, send, busy, canEdit }: { item: Decided; send: Send; busy: boolean; canEdit: boolean }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { decision: d, field } = item;
@@ -237,13 +244,13 @@ function DecidedRow({ item, send, busy }: { item: Decided; send: Send; busy: boo
         {d.note && <p className="break-words text-muted">{d.note}</p>}
         {error && <p role="alert" className="font-medium text-bad">{error}</p>}
       </div>
-      <button
+      {canEdit && <button
         type="button" disabled={saving || busy}
         onClick={async () => { setSaving(true); setError(await send(item, "reopen", null, "")); setSaving(false); }}
         className="rounded-md border border-muted px-3 py-2 font-medium disabled:opacity-50"
       >
         Reopen<span className="sr-only"> {FIELD_NAMES[field]} for {item.address}</span>
-      </button>
+      </button>}
     </li>
   );
 }
