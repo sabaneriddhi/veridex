@@ -4,6 +4,8 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as decidePost } from "@/app/api/imports/[id]/decisions/route";
 import { POST as importPost } from "@/app/api/imports/route";
+import { usToday } from "@/app/api/imports/upload";
+import { analyzeCsv } from "@/engine/analyze";
 import { trustedHomes, type QuestionField } from "@/engine/trust";
 import { COOKIE, createSession } from "@/server/access";
 import { migrate } from "../../scripts/migrate.mjs";
@@ -209,9 +211,12 @@ describe.skipIf(!server)("reviewing a saved import", () => {
   });
 
   it("can settle every question in the challenge file", async () => {
-    const id = await save(readFileSync("data/messy-properties.csv", "utf8"));
+    const text = readFileSync("data/messy-properties.csv", "utf8");
+    const id = await save(text);
     const before = (await loadImport(getPool(), id))!.preview.totals;
-    expect(before.review).toBe(61);
+    // Compared with today's analysis, because listings stop being "in the future" as days pass.
+    expect(before.review).toBe(analyzeCsv(text, usToday()).totals.review);
+    expect(before.review).toBeGreaterThan(50);
     const open = (await homes(id)).flatMap((h) => h.open);
     for (const q of open) {
       const best = q.suggested ?? q.candidates[0]?.value;

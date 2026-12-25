@@ -16,6 +16,7 @@ export type Answer = {
 };
 export type AnswerResult = { ok: true } | { ok: false; reason: "missing" | "changed" | "invalid"; error: string };
 
+const ROLLED_BACK = "This import was rolled back, so it can no longer be reviewed.";
 const CHANGED = "This question changed while you were looking at it. The page now shows the latest version.";
 
 /**
@@ -35,6 +36,8 @@ export async function saveAnswer(pool: Pool, importId: string, answer: Answer): 
     await db.query("select pg_advisory_xact_lock(hashtext('veridex.imports'))");
     const saved = await loadImport(db, importId);
     if (!saved) return await refuse("missing", "This import does not exist.");
+
+    if (saved.rolledBack) return await refuse("changed", ROLLED_BACK);
 
     const home = trustedHomes(saved.preview.records, saved.others).find((h) => h.row === answer.row);
     const reopening = answer.action === "reopen";
@@ -66,7 +69,7 @@ export async function saveAnswer(pool: Pool, importId: string, answer: Answer): 
   } catch (error) {
     failure = error as Error;
     await db.query("rollback").catch(() => {});
-    if ((error as { code?: string }).code === "23001") return { ok: false, reason: "changed", error: "This import was rolled back, so it can no longer be reviewed." };
+    if ((error as { code?: string }).code === "23001") return { ok: false, reason: "changed", error: ROLLED_BACK };
     throw error;
   } finally {
     db.release(failure);

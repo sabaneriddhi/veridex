@@ -2,7 +2,7 @@ import { checkZipAgainstCity, correctCitySpelling, flagPossibleDuplicates, group
 import { inferDateOrders, isBlank } from "./normalize";
 import { parseCsv, type ParsedRow } from "./parse";
 import { ISSUE_LABELS } from "./rules";
-import { isCopy, isOpen } from "./trust";
+import { isCopy, needsPerson } from "./trust";
 import type { CleanRecord, Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RecordStatus } from "./types";
 import { validateRecord } from "./validate";
 
@@ -101,7 +101,7 @@ function summarize(records: PreviewRecord[]): IssueSummary[] {
     const seen = new Set<IssueCode>();
     for (const issue of issues) {
       const { code } = issue;
-      const outcome = issue.outcome === "review" && !isOpen(issue) ? "fixed" : issue.outcome;
+      const outcome = issue.outcome === "review" && !needsPerson(issue) ? "fixed" : issue.outcome;
       const entry = byCode.get(code) ??
         { code, label: ISSUE_LABELS[code], records: 0, fixed: 0, filled: 0, review: 0, rejected: 0 };
       if (!seen.has(code)) entry.records++;

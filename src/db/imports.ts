@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { analyzeCsv, assemblePreview } from "@/engine/analyze";
 import { homeKey } from "@/engine/match";
 import { parseCsv } from "@/engine/parse";
-import { conflictsWithSaved, isCopy, isOpen, type Evidence, type OtherRecord } from "@/engine/trust";
+import { conflictsWithSaved, isCopy, isOpen, needsPerson, trustedHomes, type Evidence, type OtherRecord } from "@/engine/trust";
 import { FIELDS, type CleanRecord, type Decision, type Field, type Issue, type IssueCode, type Outcome, type Preview, type PreviewRecord, type RecordStatus } from "@/engine/types";
 
 export type NewImport = {
@@ -103,7 +103,9 @@ export async function saveImport(pool: Pool, file: NewImport): Promise<{ id: str
 }
 
 /** Usable records of these homes from every other import that has not been rolled back. */
-async function savedRecords(db: Pool | PoolClient, homeKeys: string[], exceptImport: string): Promise<(Evidence & { homeKey: string })[]> {
+export async function savedRecords(
+  db: Pool | PoolClient, homeKeys: string[], exceptImport: string,
+): Promise<(Evidence & { homeKey: string; recordId: string })[]> {
   const { rows } = await db.query(
     `select h.match_key, n.*, n.listed_date::text as listed_date,
        coalesce((select jsonb_agg(jsonb_build_object('id', i.id::text, 'code', i.code, 'outcome', i.outcome, 'field', i.field,
@@ -114,7 +116,7 @@ async function savedRecords(db: Pool | PoolClient, homeKeys: string[], exceptImp
      join source_records s on s.id = n.source_record_id
      join imports m on m.id = s.import_id and m.status = 'active' and m.id <> $2
      where h.match_key = any($1) order by n.id`, [homeKeys, exceptImport]);
-  return rows.map((r) => ({ homeKey: r.match_key, clean: toClean(r), issues: r.issues.map(toIssue) }));
+  return rows.map((r) => ({ homeKey: r.match_key, recordId: r.id, clean: toClean(r), issues: r.issues.map(toIssue) }));
 }
 
 /** Joins the latest decision on each issue, unless it was reopened. */
@@ -138,6 +140,7 @@ export type SavedImport = {
   id: string; filename: string; importedBy: string; importedAt: Date; preview: Preview;
   /** Records of the same homes in other imports, without saying which import they are from. */
   others: OtherRecord[];
+  rolledBack: { by: string; at: Date; reason: string | null } | null;
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -146,7 +149,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function loadImport(db: Pool | PoolClient, id: string): Promise<SavedImport | null> {
   if (!UUID.test(id)) return null;
   const { rows: [file] } = await db.query(
-    "select filename, notices, imported_by, imported_at from imports where id = $1", [id]);
+    "select filename, notices, imported_by, imported_at, status, rolled_back_by, rolled_back_at, rollback_reason from imports where id = $1", [id]);
   if (!file) return null;
 
   const { rows } = await db.query(
@@ -178,14 +181,12 @@ export async function loadImport(db: Pool | PoolClient, id: string): Promise<Sav
     if (r.home_id) rowsOfHome.set(r.home_id, [...(rowsOfHome.get(r.home_id) ?? []), r.row_number]);
   }
 
-  const statusOf = (r: { id: string; status: RecordStatus }) =>
-    r.status === "review" && !issuesOf.get(r.id)?.some(isOpen) ? "fixed" : r.status; // Every question has been answered.
   const records = rows.map((r): PreviewRecord => ({
     row: r.row_number,
     recordId: r.external_id,
     clean: toClean(r),
     issues: issuesOf.get(r.id) ?? [],
-    status: statusOf(r),
+    status: r.status as RecordStatus,
     duplicateRows: r.is_exact_copy
       ? [firstRow.get(content(r.cells))!]
       : (rowsOfHome.get(r.home_id) ?? []).filter((row) => row !== r.row_number),
@@ -193,8 +194,18 @@ export async function loadImport(db: Pool | PoolClient, id: string): Promise<Sav
   const rowOfKey = new Map<string, number>(rows.filter((r) => r.match_key && !r.is_exact_copy).map((r) => [r.match_key, r.row_number]));
   const others = (await savedRecords(db, [...rowOfKey.keys()], id))
     .map(({ homeKey: key, clean, issues }) => ({ row: rowOfKey.get(key)!, clean, issues }));
+  const rolledBack = file.status === "rolled_back" ? { by: file.rolled_back_by, at: file.rolled_back_at, reason: file.rollback_reason } : null;
+
+  // Decisions, later files and rollbacks all change what is still in question, so this is worked out now.
+  const asked = rolledBack ? null : new Set(trustedHomes(records, others).flatMap((h) => h.open.flatMap((q) => q.issueIds)));
+  for (const r of records) {
+    if (r.status === "rejected") continue;
+    for (const issue of r.issues) if (asked && isOpen(issue) && !asked.has(issue.id!)) issue.settled = true;
+    if (r.issues.some(needsPerson)) r.status = "review";
+    else if (r.issues.length > 0) r.status = "fixed";
+  }
   return {
-    id, filename: file.filename, importedBy: file.imported_by, importedAt: file.imported_at,
+    rolledBack, id, filename: file.filename, importedBy: file.imported_by, importedAt: file.imported_at,
     preview: assemblePreview(records, file.notices), others,
   };
 }

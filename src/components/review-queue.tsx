@@ -258,7 +258,7 @@ function DecidedRow({ item, send, busy, canEdit }: { item: Decided; send: Send; 
 const DID: Record<string, string> = { approve: "approved", edit: "entered", reject: "left", reopen: "reopened" };
 const TIME = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" });
 
-function History({ entries }: { entries: HistoryEntry[] }) {
+export function History({ entries }: { entries: HistoryEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <details className="mt-10 rounded-lg border border-line bg-panel">

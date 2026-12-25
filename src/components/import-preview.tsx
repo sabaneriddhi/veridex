@@ -14,9 +14,11 @@ const STATUSES: { status: RecordStatus; label: string; tone: string }[] = [
   { status: "rejected", label: "Rejected", tone: "text-bad" },
 ];
 
-type Props = { name: string; preview: Preview; note: string; action: ReactNode; others?: OtherRecord[]; children?: ReactNode };
+const many = (n: number, one: string, other: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : other}`;
 
-export function ImportPreview({ name, preview, note, action, others, children }: Props) {
+type Props = { name: string; preview: Preview; note: string; action: ReactNode; others?: OtherRecord[]; hideHomes?: boolean; children?: ReactNode };
+
+export function ImportPreview({ name, preview, note, action, others, hideHomes, children }: Props) {
   const { totals, issues, notices, records } = preview;
   const [status, setStatus] = useState<RecordStatus | null>(totals.review > 0 ? "review" : null);
   const [code, setCode] = useState<IssueCode | null>(null);
@@ -55,11 +57,11 @@ export function ImportPreview({ name, preview, note, action, others, children }:
       {children}
 
       <p className="mt-6 max-w-2xl text-lg leading-relaxed">
-        {totals.records.toLocaleString("en-US")} records describe {totals.homes.toLocaleString("en-US")} homes
-        {totals.duplicatedHomes > 0 && `, and ${totals.duplicatedHomes.toLocaleString("en-US")} of those homes appear more than once`}.{" "}
+        {many(totals.records, "record describes", "records describe")} {many(totals.homes, "home", "homes")}
+        {totals.duplicatedHomes > 0 && `, and ${many(totals.duplicatedHomes, "of those homes appears", "of those homes appear")} more than once`}.{" "}
         {found === 0
           ? "No problems were found."
-          : `${found.toLocaleString("en-US")} problems were found, and ${left.toLocaleString("en-US")} are left after automatic fixes.`}
+          : `${many(found, "problem was", "problems were")} found, and ${many(left, "is", "are")} still open.`}
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
@@ -81,7 +83,7 @@ export function ImportPreview({ name, preview, note, action, others, children }:
         </ul>
       )}
 
-      <TrustedHomes records={records} others={others} />
+      {!hideHomes && <TrustedHomes records={records} others={others} />}
 
       {issues.length > 0 && (
         <section className="mt-10">

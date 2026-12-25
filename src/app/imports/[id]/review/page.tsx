@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ReviewQueue } from "@/components/review-queue";
+import { History, ReviewQueue } from "@/components/review-queue";
 import { getPool } from "@/db/client";
 import { reviewHistory } from "@/db/decisions";
 import { loadImport } from "@/db/imports";
@@ -17,12 +17,20 @@ export default async function ReviewPage({ params }: PageProps<"/imports/[id]/re
   if (data === "unavailable") {
     return <p role="alert" className="text-bad">This review could not be loaded right now. Refresh the page to try again.</p>;
   }
-  const homes = trustedHomes(data.saved.preview.records, data.saved.others);
+  const { rolledBack } = data.saved;
+  const homes = rolledBack ? [] : trustedHomes(data.saved.preview.records, data.saved.others);
   return (
     <div>
       <Link href={`/imports/${id}`} className="text-sm font-medium text-accent underline underline-offset-4">Back to the import</Link>
       <h1 className="mt-3 text-2xl font-semibold tracking-tight break-words">Review {data.saved.filename}</h1>
-      <ReviewQueue importId={id} open={homes.flatMap((h) => h.open)} decided={homes.flatMap((h) => h.decided)} history={data.history} />
+      {rolledBack ? (
+        <>
+          <p className="mt-3 text-muted">This import was rolled back, so there is nothing left to decide.</p>
+          <History entries={data.history} />
+        </>
+      ) : (
+        <ReviewQueue importId={id} open={homes.flatMap((h) => h.open)} decided={homes.flatMap((h) => h.decided)} history={data.history} />
+      )}
     </div>
   );
 }

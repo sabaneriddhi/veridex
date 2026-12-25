@@ -71,6 +71,8 @@ export type Issue = {
   /** Only once saved. */
   id?: string;
   decision?: Decision;
+  /** Flagged once, but nothing is left to ask, such as a conflict with an import that was rolled back. */
+  settled?: true;
   code: IssueCode;
   outcome: Outcome;
   field: Field | "row";

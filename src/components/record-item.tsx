@@ -74,6 +74,7 @@ function IssueItem({ issue }: { issue: Issue }) {
   const { decision } = issue;
   const value = decision ? decision.value : issue.value;
   const outcome = issue.code === "duplicate_row" ? { label: "Counted once", tone: "text-muted" }
+    : issue.settled ? { label: "No longer in question", tone: "text-muted" }
     : decision ? { label: decision.value === null ? "Left unknown" : "Decided", tone: "text-good" } : OUTCOME[issue.outcome];
   return (
     <li className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[1.2fr_2fr]">

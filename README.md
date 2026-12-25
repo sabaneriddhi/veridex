@@ -22,7 +22,8 @@ Built in milestones. Each one is tested before the next starts.
 - [x] One trusted record per home, with uncertain conflicts sent to review
 - [ ] Results screen with quality by source
 - [x] Review screen and decision history
-- [ ] Export and import rollback
+- [x] Import rollback
+- [ ] Export
 - [ ] Mobile check and unseen-data tests
 
 ## Try it
@@ -34,6 +35,8 @@ Anyone can check files and read saved imports. Saving and deciding need the team
 Nothing is saved until you unlock the page, enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts, so names are not checked, and anyone with the link can read the import. Do not save files with private data.
 
 On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
+
+A wrong or outdated file can be rolled back from its page, with a name and a reason. Its values stop counting everywhere, but the file, its records and its decisions are kept. A rollback cannot be undone, though the same file can be imported again.
 
 Files need address, city, state and price columns. Common alternative names such as "Zip Code" or "Bedrooms" are recognized. The limit is 3,000 records or 2 MB.
 
@@ -59,6 +62,8 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/app/api/session` | Unlocks and locks a browser |
 | `src/app/imports/[id]/review` | The review screen |
 | `src/app/api/imports/[id]/decisions` | Saves a reviewer's decision |
+| `src/app/api/imports/[id]/rollback` | Rolls back an import |
+| `src/db/rollback.ts` | Rolls back an import, and asks about conflicts it leaves behind |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
 | `src/db/imports.ts` | Saves an import in one transaction, and reads it back |
 | `migrations` | Database schema, as plain SQL |
@@ -192,7 +197,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - Everyone shares one passcode, so names on imports and decisions are taken on trust. A false file could put a home's values in doubt for everyone, until that import is rolled back.
 - A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
-- A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first.
+- A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first, until the first is rolled back.
+- Decisions belong to the import they were made in. Rolling it back can bring a question back in another import.
 - A property at the same address with different details is sent to a person, because it may be a separate unit.
 
 ## More

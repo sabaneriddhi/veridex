@@ -74,6 +74,8 @@ const isFact = (field: Field) => (FACTS as readonly string[]).includes(field);
 
 export const isPlace = (field: Field | "row") => (PLACE as readonly string[]).includes(field);
 export const isOpen = (i: Pick<Issue, "outcome" | "decision">) => i.outcome === "review" && !i.decision;
+/** Whether a person still has to look at this, as shown on a record. */
+export const needsPerson = (i: Pick<Issue, "outcome" | "decision" | "settled">) => isOpen(i) && !i.settled;
 const isConflict = (i: Pick<Issue, "code">) => i.code === "price_conflict" || i.code === "detail_conflict";
 
 /** The latest decision on a field, unless a new contradiction has come up since. */
@@ -112,6 +114,12 @@ export function findConflicts(records: Evidence[]): Conflict[] {
   return TRUSTED_FIELDS
     .map((field) => ({ field, values: valuesOf(records, field) }))
     .filter(({ field, values }) => values.length > 1 && (field === "list_price" || isFact(field) || !newest(records, field)));
+}
+
+/** Conflicts that no one has been asked about, which can happen when an import is rolled back. */
+export function unaskedConflicts(records: Evidence[]): Conflict[] {
+  return findConflicts(records).filter(({ field }) =>
+    !settled(records, field) && !records.some((r) => r.issues.some((i) => i.field === field && isConflict(i) && isOpen(i))));
 }
 
 export const mayBeSeparateUnits = (conflicts: Conflict[]) => conflicts.some((c) => isFact(c.field));
@@ -199,6 +207,12 @@ function trustHome(row: number, records: Evidence[]): TrustedHome {
   };
 }
 
+/** Other files' issues arrive without their wording, so they are described only if nothing here explains more. */
+function explain(issues: EvidenceIssue[]): string[] {
+  const reasons = issues.flatMap((i) => i.reason ?? []);
+  return [...new Set(reasons.length > 0 ? reasons : issues.map((i) => `${ISSUE_LABELS[i.code]}, in another saved file.`))];
+}
+
 function questionsAbout(home: { row: number; address: string; place: string }, records: Evidence[], conflicts: Conflict[]) {
   const open: Question[] = [];
   const decided: Decided[] = [];
@@ -227,7 +241,7 @@ function questionsAbout(home: { row: number; address: string; place: string }, r
     open.push({
       ...home, field, conflict, candidates,
       issueIds: ids(issues.filter(isOpen)),
-      reasons: [...new Set(unanswered.map((i) => i.reason ?? `${ISSUE_LABELS[i.code]}, in another saved file.`))],
+      reasons: explain(unanswered),
       suggested: leads ? candidates[0].value : null,
       entries: records.map((r) => {
         const value = r.clean[field];

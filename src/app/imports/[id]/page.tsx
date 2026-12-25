@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImportPreview } from "@/components/import-preview";
+import { RollbackImport, RolledBackNotice } from "@/components/rollback-import";
 import { getPool } from "@/db/client";
 import { loadImport } from "@/db/imports";
 import { trustedHomes } from "@/engine/trust";
@@ -20,22 +21,28 @@ export default async function SavedImportPage({ params }: PageProps<"/imports/[i
   if (saved === "unavailable") {
     return <p role="alert" className="text-bad">This import could not be loaded right now. Refresh the page to try again.</p>;
   }
-  const open = trustedHomes(saved.preview.records, saved.others).reduce((n, h) => n + h.open.length, 0);
+  const { rolledBack } = saved;
+  const open = rolledBack ? 0 : trustedHomes(saved.preview.records, saved.others).reduce((n, h) => n + h.open.length, 0);
   return (
     <ImportPreview
       name={saved.filename}
       preview={saved.preview}
       others={saved.others}
+      hideHomes={rolledBack !== null}
       note={`Saved by ${saved.importedBy} on ${WHEN.format(saved.importedAt)} Eastern.`}
       action={
         <div className="flex flex-wrap gap-2">
           <Link href={`/imports/${id}/review`} className="rounded-md bg-accent px-4 py-2 font-medium text-on-accent">
-            {open > 0 ? `Review ${open} question${open === 1 ? "" : "s"}` : "See decisions"}
+            {rolledBack ? "See history" : open > 0 ? `Review ${open} question${open === 1 ? "" : "s"}` : "See decisions"}
           </Link>
           <Link href="/" className="rounded-md border border-muted px-4 py-2 font-medium">Check another file</Link>
         </div>
       }
-    />
+    >
+      {rolledBack
+        ? <RolledBackNotice by={rolledBack.by} when={WHEN.format(rolledBack.at)} reason={rolledBack.reason} />
+        : <RollbackImport importId={id} />}
+    </ImportPreview>
   );
 }
 
