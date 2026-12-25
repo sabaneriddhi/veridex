@@ -31,15 +31,15 @@ export function TrustedHomes({ records, others, importId }: Props) {
         recent listing. Anything else waits for a person.
       </p>
       {importId && (
-        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <p className="mt-3 flex flex-wrap gap-x-5 text-sm">
           {/* Plain links, because these are files rather than pages. */}
           {count("trusted") > 0 && (
-            <a href={`/api/imports/${importId}/export`} className="py-1 font-medium text-accent underline underline-offset-4">
+            <a href={`/api/imports/${importId}/export`} className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4">
               Download trusted homes ({count("trusted").toLocaleString("en-US")}, CSV)
             </a>
           )}
           {count("review") > 0 && (
-            <a href={`/api/imports/${importId}/export?homes=all`} className="py-1 font-medium text-accent underline underline-offset-4">
+            <a href={`/api/imports/${importId}/export?homes=all`} className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4">
               Download all homes ({homes.length.toLocaleString("en-US")}, CSV, undecided values left blank)
             </a>
           )}

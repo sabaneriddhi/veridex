@@ -56,7 +56,7 @@ export function SaveImport({ name, file }: { name: string; file: Blob }) {
         {state.step === "ready" && state.error && (
           <p role="alert" className="mt-3 text-sm text-bad">
             {state.error}{" "}
-            {state.existing && <Link href={`/imports/${state.existing}`} className="font-medium underline underline-offset-4">Open the saved import</Link>}
+            {state.existing && <Link href={`/imports/${state.existing}`} className="tap-inline font-medium underline underline-offset-4">Open the saved import</Link>}
           </p>
         )}
       </form>

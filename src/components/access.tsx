@@ -56,7 +56,7 @@ export function AccessPanel({ access, onChange, purpose }: Props) {
     return (
       <p className="text-sm text-muted">
         You can make changes.{" "}
-        <button type="button" onClick={lock} className="py-1 font-medium text-accent underline underline-offset-4">Lock again</button>
+        <button type="button" onClick={lock} className="tap-inline py-1 font-medium text-accent underline underline-offset-4">Lock again</button>
       </p>
     );
   }

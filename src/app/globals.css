@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light dark;
   --background: #f8f9f7;
   --foreground: #17211d;
   --muted: #56625c;
@@ -44,6 +45,33 @@
   --color-bad: var(--bad);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  /* Big enough for a finger. Links that look like buttons use min-h-11 themselves. */
+  button,
+  input:not([type="file"]) {
+    min-height: 2.75rem;
+  }
+  /* Names, addresses and notes come from files and people, and may have no spaces. */
+  body {
+    overflow-wrap: anywhere;
+  }
+  /* In a table that would split ordinary words, because columns shrink to their narrowest. */
+  table {
+    overflow-wrap: break-word;
+  }
+}
+
+/* A link or button inside a sentence keeps its line height, but takes taps from around it. */
+@utility tap-inline {
+  position: relative;
+  min-height: 0;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.625rem -0.25rem;
+  }
 }
 
 body {

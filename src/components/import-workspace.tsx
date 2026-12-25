@@ -10,6 +10,9 @@ type State =
   | { step: "reading"; name: string }
   | { step: "done"; name: string; preview: Preview; file: Blob };
 
+/** Phones label CSV files in different ways, and hide the ones that do not match. */
+const CSV_TYPES = ".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain";
+
 export function ImportWorkspace() {
   const [state, setState] = useState<State>({ step: "choose" });
   const [dragging, setDragging] = useState(false);
@@ -78,7 +81,7 @@ export function ImportWorkspace() {
           {reading ? `Checking ${state.name}…` : "Drop a CSV here, or choose one from your device."}
         </p>
         <input
-          ref={input} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} aria-label="CSV file"
+          ref={input} type="file" accept={CSV_TYPES} className="sr-only" tabIndex={-1} aria-label="CSV file"
           onChange={(e) => { sendFile(e.target.files?.[0]); e.target.value = ""; }}
         />
         <button
@@ -95,7 +98,7 @@ export function ImportWorkspace() {
 
       <p className="mt-6 text-sm text-muted">
         No file handy?{" "}
-        <button type="button" disabled={reading} onClick={sendSample} className="py-1 font-medium text-accent underline underline-offset-4 disabled:opacity-50">
+        <button type="button" disabled={reading} onClick={sendSample} className="tap-inline py-1 font-medium text-accent underline underline-offset-4 disabled:opacity-50">
           Try the sample file
         </button>{" "}
         with 187 messy records.

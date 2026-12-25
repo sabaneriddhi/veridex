@@ -48,5 +48,6 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 
 ## What broke
 
+- The first phone checks missed sideways scrolling, because an emulated phone widens its reported width to fit the overflow. Pages are now measured against the device's real width. That showed long names pushing the Approve buttons off a small screen.
 - The first production build failed twice. Google Fonts could not be reached from the build machine, so fonts now ship with the app. The template's caching mode also rejected the health route, so it was turned off (decision 5).
 - The template's Node 20 types conflicted with Vitest, so the types now match Node 22, the version the project runs on.

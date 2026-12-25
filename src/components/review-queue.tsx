@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { HistoryEntry } from "@/db/decisions";
 import { formatDay, formatValue, isPlace, type Decided, type Question, type Value } from "@/engine/trust";
 import type { Field } from "@/engine/types";
@@ -12,6 +12,15 @@ const PAGE = 10;
 type Filter = "all" | "conflict" | "other";
 type Send = (item: Question | Decided, action: "approve" | "edit" | "reject" | "reopen", value: string | null, note: string) => Promise<string | null>;
 type Props = { importId: string; open: Question[]; decided: Decided[]; history: HistoryEntry[] };
+
+/** Which keyboard a phone shows. Dates and labels need the full one. */
+const KEYBOARD: Partial<Record<string, "numeric" | "decimal">> = {
+  zip: "numeric", beds: "numeric", year_built: "numeric", days_listed: "numeric", list_price: "decimal", baths: "decimal", sqft: "decimal",
+  lot_sqft: "decimal", arv_estimate: "decimal", repair_estimate: "decimal", rent_estimate_monthly: "decimal",
+};
+
+/** A price cut in two reads as a different price, so only long text may break. */
+const wrapping = (text: string) => (text.length <= 12 ? "whitespace-nowrap" : "wrap-anywhere");
 
 const keyOf = (q: Question | Decided) => `${q.row}-${q.field}`;
 const show = (field: string, value: Value | null) =>
@@ -29,6 +38,12 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
   const [access, setAccess] = useAccess();
   const canEdit = access === "unlocked";
 
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 8_000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   const conflicts = open.filter((q) => q.conflict);
   const others = open.filter((q) => !q.conflict);
   const visible = filter === "conflict" ? conflicts : filter === "other" ? others : [...conflicts, ...others];
@@ -43,7 +58,7 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
     if (!name.trim()) {
       setNameMissing(true);
       nameInput.current?.focus();
-      return "Enter your name at the top first.";
+      return "Your name is needed first. Enter it at the top of the page.";
     }
     try {
       const res = await fetch(`/api/imports/${importId}/decisions`, {
@@ -79,13 +94,17 @@ export function ReviewQueue({ importId, open, decided, history }: Props) {
       {canEdit && <label className="mt-6 block max-w-sm text-sm font-medium">
         Your name
         <input
-          ref={nameInput} value={name} maxLength={80} autoComplete="name" aria-invalid={nameMissing || undefined}
+          ref={nameInput} value={name} maxLength={80} autoComplete="name" aria-invalid={nameMissing || undefined} autoCapitalize="words"
           onChange={(e) => { setName(e.target.value); setNameMissing(false); }}
           className="mt-1 block w-full rounded-md border border-muted bg-panel px-3 py-2 text-base font-normal aria-invalid:border-bad"
         />
+        {nameMissing && <span className="mt-1 block text-bad">Enter your name, then choose your answer again.</span>}
         <span className="mt-1 block font-normal text-muted">Saved with each decision, so others can see who made it.</span>
       </label>}
-      <p role="status" className="mt-4 min-h-6 text-sm font-medium text-good">{message}</p>
+      {/* Follows the reader down the page, because the answer that caused it may be far from the top. */}
+      <div role="status" className="pointer-events-none sticky top-2 z-10 mt-4 min-h-6">
+        {message && <p className="rounded-md border border-good bg-panel px-3 py-2 text-sm font-medium text-good shadow-md">{message}</p>}
+      </div>
 
       {open.length > 0 && (
         <section aria-label="To decide" className="mt-2">
@@ -176,18 +195,22 @@ function QuestionCard({ question: q, send, busy, canEdit }: { question: Question
           <thead className="text-muted">
             <tr className="border-b border-line">
               <th scope="col" className="py-1.5 pr-3 font-medium">Source</th>
-              <th scope="col" className="px-3 py-1.5 font-medium">Listed</th>
-              <th scope="col" className="px-3 py-1.5 font-medium">In the file</th>
-              <th scope="col" className="py-1.5 pl-3 font-medium">Read as</th>
+              <th scope="col" className="hidden px-3 py-1.5 font-medium sm:table-cell">Listed</th>
+              <th scope="col" className="px-2 py-1.5 font-medium sm:px-3">In the file</th>
+              <th scope="col" className="py-1.5 pl-2 font-medium sm:pl-3">Read as</th>
             </tr>
           </thead>
           <tbody>
             {q.entries.map((e, i) => (
               <tr key={i} className="border-b border-line last:border-b-0">
-                <th scope="row" className="py-1.5 pr-3 font-normal">{e.source}</th>
-                <td className="px-3 py-1.5 whitespace-nowrap tabular-nums">{e.listed ?? "–"}</td>
-                <td className="px-3 py-1.5 font-mono text-[0.8125rem] break-words">{e.written.trim() || "blank"}</td>
-                <td className="py-1.5 pl-3 tabular-nums">{e.value === null ? "Not used" : show(q.field, e.value)}</td>
+                <th scope="row" className="py-1.5 pr-2 font-normal wrap-anywhere sm:pr-3">
+                  {e.source}
+                  {/* On a phone the date sits here, so all the evidence fits without scrolling. */}
+                  <span className="block text-muted tabular-nums sm:hidden">{e.listed ? `Listed ${e.listed}` : "No date"}</span>
+                </th>
+                <td className="hidden px-3 py-1.5 whitespace-nowrap tabular-nums sm:table-cell">{e.listed ?? "–"}</td>
+                <td className={`px-2 py-1.5 font-mono text-[0.8125rem] sm:px-3 ${wrapping(e.written.trim())}`}>{e.written.trim() || "blank"}</td>
+                <td className={`py-1.5 pl-2 tabular-nums sm:pl-3 ${wrapping(e.value === null ? "" : show(q.field, e.value))}`}>{e.value === null ? "Not used" : show(q.field, e.value)}</td>
               </tr>
             ))}
           </tbody>
@@ -202,10 +225,10 @@ function QuestionCard({ question: q, send, busy, canEdit }: { question: Question
           onSubmit={(e) => { e.preventDefault(); void answer("edit", text); }}
           className="mt-4 flex flex-wrap items-end gap-3 text-sm"
         >
-          <label className="basis-40 font-medium">
+          <label className="min-w-0 flex-1 basis-40 font-medium sm:max-w-60">
             {q.candidates.length > 0 ? "Use another value" : "Enter the right value"}
             <input
-              value={text} onChange={(e) => setText(e.target.value)} maxLength={100} required
+              value={text} onChange={(e) => setText(e.target.value)} maxLength={100} required inputMode={KEYBOARD[q.field]}
               className="mt-1 block w-full rounded-md border border-muted bg-background px-3 py-2 text-base font-normal"
             />
           </label>

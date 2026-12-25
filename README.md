@@ -25,7 +25,7 @@ Built in milestones. Each one is tested before the next starts.
 - [x] Import rollback
 - [x] CSV export of trusted records
 - [x] Unseen-data tests
-- [ ] Mobile check
+- [x] Mobile check
 
 ## Try it
 
@@ -212,6 +212,7 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
 - The trust score's weights are a judgment call. It measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
 - The data quality page covers the newest imports, up to 10,000 records, and says when older ones are left out.
+- Layouts were checked in Chrome's phone and tablet emulation, from 320 pixels wide, with touch input. They have not been tried on a real iPhone or Android phone.
 - A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first, until the first is rolled back.

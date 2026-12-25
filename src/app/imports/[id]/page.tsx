@@ -33,10 +33,10 @@ export default async function SavedImportPage({ params }: PageProps<"/imports/[i
       note={`Saved by ${saved.importedBy} on ${WHEN.format(saved.importedAt)} Eastern.`}
       action={
         <div className="flex flex-wrap gap-2">
-          <Link href={`/imports/${id}/review`} className="rounded-md bg-accent px-4 py-2 font-medium text-on-accent">
+          <Link href={`/imports/${id}/review`} className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 py-2 font-medium text-on-accent">
             {rolledBack ? "See history" : open > 0 ? `Review ${open} question${open === 1 ? "" : "s"}` : "See decisions"}
           </Link>
-          <Link href="/" className="rounded-md border border-muted px-4 py-2 font-medium">Check another file</Link>
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-md border border-muted px-4 py-2 font-medium">Check another file</Link>
         </div>
       }
     >

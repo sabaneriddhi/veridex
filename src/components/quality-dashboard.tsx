@@ -95,7 +95,7 @@ function BarChart({ measure: m, rows, linked }: { measure: Measure; rows: Qualit
           <li key={r.key} className="group relative py-1 text-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 break-words">
-                {linked && r.href ? <Link href={r.href} className="text-accent underline underline-offset-4">{r.label}</Link> : r.label}
+                {linked && r.href ? <Link href={r.href} className="tap-inline text-accent underline underline-offset-4">{r.label}</Link> : r.label}
               </span>
               <span className={`shrink-0 tabular-nums ${m.value(r).length > 12 ? "text-muted" : "font-medium"}`}>{m.value(r)}</span>
             </div>
@@ -142,11 +142,13 @@ function NumbersTable({ rows, noun }: { rows: QualityRow[]; noun: string }) {
     ["Open conflicts", (r) => num(r.openConflicts)],
   ];
   return (
-    <div role="region" aria-label={`Quality numbers by ${noun}`} tabIndex={0} className="mt-5 overflow-x-auto">
+    <>
+      <p className="mt-5 text-sm text-muted lg:hidden">Scroll the table sideways to see every column.</p>
+    <div role="region" aria-label={`Quality numbers by ${noun}`} tabIndex={0} className="mt-2 overflow-x-auto lg:mt-5">
       <table className="w-full text-right text-sm tabular-nums">
         <thead className="text-muted">
           <tr className="border-b border-line align-bottom">
-            <th scope="col" className="py-2 pr-2 text-left font-medium">{noun === "source" ? "Source" : "Import"}</th>
+            <th scope="col" className="sticky left-0 bg-panel py-2 pr-2 text-left font-medium">{noun === "source" ? "Source" : "Import"}</th>
             {columns.map(([name]) => <th key={name} scope="col" className="px-2 py-2 font-medium">{name}</th>)}
             <th scope="col" className="py-2 pl-2 text-left font-medium">Most common error</th>
           </tr>
@@ -154,7 +156,7 @@ function NumbersTable({ rows, noun }: { rows: QualityRow[]; noun: string }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className="border-b border-line last:border-0">
-              <th scope="row" className="min-w-28 py-2.5 pr-2 text-left font-normal break-words">{r.label}</th>
+              <th scope="row" className="sticky left-0 max-w-32 min-w-28 bg-panel py-2.5 pr-2 text-left font-normal wrap-anywhere sm:max-w-56">{r.label}</th>
               {columns.map(([name, cell]) => <td key={name} className="px-2 whitespace-nowrap">{cell(r)}</td>)}
               <td className="min-w-32 py-1 pl-2 text-left">{r.commonError ? `${r.commonError.label} (${num(r.commonError.records)})` : "None"}</td>
             </tr>
@@ -162,5 +164,6 @@ function NumbersTable({ rows, noun }: { rows: QualityRow[]; noun: string }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

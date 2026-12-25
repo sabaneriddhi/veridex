@@ -24,7 +24,7 @@ export default async function QualityPage() {
       <div className="max-w-2xl">
         <h1 className="text-2xl font-semibold tracking-tight">Data quality</h1>
         <p className="mt-3 leading-relaxed text-muted">
-          No files have been saved yet. <Link href="/" className="font-medium text-accent underline underline-offset-4">Check a file</Link> to see its quality by source without saving it.
+          No files have been saved yet. <Link href="/" className="tap-inline font-medium text-accent underline underline-offset-4">Check a file</Link> to see its quality by source without saving it.
         </p>
       </div>
     );
