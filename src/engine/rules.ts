@@ -9,12 +9,17 @@ export const LIMITS = {
   beds: { min: 0, max: 20 },
   baths: { min: 0.5, max: 20 },
   oldestYearBuilt: 1800,
+  oldestListing: 1990,
+  /** Smaller lots are usually acres in the wrong column. Zero is allowed, for condos. */
+  smallestLotSqft: 100,
   /** A city is treated as a typo only if the likely spelling is this common in the file. */
   citySpelling: { minCount: 3, minRatio: 3, minLength: 5 },
   /** Unambiguous dates needed, with none against, before day or month order is inferred. */
   dateOrder: { minClearDates: 3 },
   /** A ZIP this far from every ZIP of its city does not belong to it. */
   cityZip: { maxMiles: 25, largeCityZips: 5 },
+  /** How many values, homes or rows one message lists, so a file of near-copies cannot produce a huge result. */
+  listed: { inMessage: 5, rows: 50 },
 } as const;
 
 export const ISSUE_LABELS: Record<IssueCode, string> = {

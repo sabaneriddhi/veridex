@@ -32,6 +32,8 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 24. **Decision:** Turn writing off when no passcode is set. **Options:** allow writing; turn it off. **Why:** A missing setting should never open the database to everyone.
 25. **Decision:** After a rollback, check the affected homes for conflicts nobody was asked about. **Options:** leave the queue alone; check again. **Why:** A repeated value is asked about once. If the import that carried the question is rolled back, the disagreement could remain with no question left to answer.
 26. **Decision:** Export only settled homes by default, and leave undecided values blank in the full export. **Options:** export the best guess; leave undecided homes out; blank and labelled. **Why:** Once a value is in someone's spreadsheet, nobody can see that it was in doubt.
+27. **Decision:** Test on invented files whose true values are known. **Options:** more hand-written cases only; also generate files. **Why:** Rules tuned on one sample can fail elsewhere. The generator uses real cities from the whole country, writes each home the way several careless sources would, and checks that nothing untrue is trusted and no two homes are merged.
+28. **Decision:** Use a date order only if the same source shows it. **Options:** one order per file; one per source. **Why:** A file can combine American and European feeds. This changes nothing in the sample, where every source has clear dates of its own.
 
 ## Assumptions
 

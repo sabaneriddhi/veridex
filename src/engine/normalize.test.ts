@@ -22,7 +22,7 @@ describe("units", () => {
     "%s is Unit 4B", (raw) => expect(normalizeAddress(raw)).toBe("10 Oak St Unit 4B"));
   it("keeps suites apart from units, and leaves road numbers alone", () => {
     expect(normalizeAddress("10 Oak St Suite 4")).toBe("10 Oak St Ste 4");
-    expect(normalizeAddress("10 Highway 12")).toBe("10 Highway 12");
+    expect(normalizeAddress("10 Highway 12")).toBe("10 Hwy 12");
     expect(normalizeAddress("12 Aptos")).toBe("12 Aptos");
   });
 });

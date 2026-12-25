@@ -1,9 +1,9 @@
 import { checkZipAgainstCity, correctCitySpelling, flagPossibleDuplicates, groupByHome, reconcileHome, type Working } from "./match";
-import { inferDateOrders, isBlank } from "./normalize";
+import { dateOrdersBySource, isBlank, normalizeLabel } from "./normalize";
 import { parseCsv, type ParsedRow } from "./parse";
-import { ISSUE_LABELS } from "./rules";
+import { ISSUE_LABELS, LIMITS } from "./rules";
 import { isCopy, needsPerson } from "./trust";
-import type { CleanRecord, Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RecordStatus } from "./types";
+import type { CleanRecord, Issue, IssueCode, IssueSummary, Preview, PreviewRecord, RawRow, RecordStatus } from "./types";
 import { validateRecord } from "./validate";
 
 /** Turns the text of a CSV file into a preview. Saves nothing. Throws ImportError if unreadable. */
@@ -20,7 +20,9 @@ export function analyzeCsv(text: string, today: string): Preview {
     else copyOf.set(row, first);
   }
   const rows = parsed.rows.filter((r) => !copyOf.has(r.row));
-  const dateOrders = inferDateOrders(rows.filter((r) => !r.misaligned).map((r) => r.raw.listed_date ?? ""));
+  const sourceOf = (raw: RawRow) => normalizeLabel(raw.source ?? "");
+  const orders = dateOrdersBySource(
+    rows.filter((r) => !r.misaligned).map(({ raw }) => ({ source: sourceOf(raw), value: raw.listed_date ?? "" })));
 
   const working: Working[] = rows.map(({ row, raw, misaligned }) => {
     if (misaligned) {
@@ -28,10 +30,10 @@ export function analyzeCsv(text: string, today: string): Preview {
         code: "row_misaligned", outcome: "rejected", field: "row", original: "", value: null,
         reason: "This row has a different number of columns from the header, so its values may be in the wrong places.",
       };
-      const { clean } = validateRecord({ address: raw.address, source: raw.source }, { today, dateOrders });
+      const { clean } = validateRecord({ address: raw.address, source: raw.source }, { today, dateOrders: {} });
       return { row, clean, issues: [issue], usable: false };
     }
-    const { clean, issues } = validateRecord(raw, { today, dateOrders });
+    const { clean, issues } = validateRecord(raw, { today, dateOrders: orders.get(sourceOf(raw)) ?? {} });
     return { row, clean, issues, usable: clean.address !== null };
   });
 
@@ -49,7 +51,7 @@ export function analyzeCsv(text: string, today: string): Preview {
     clean,
     issues,
     status: statusOf(issues),
-    duplicateRows: (homeOf.get(row) ?? []).map((r) => r.row).filter((r) => r !== row),
+    duplicateRows: otherRows((homeOf.get(row) ?? []).map((r) => r.row), row),
   }));
 
   const byRow = new Map(unique.map((r) => [r.row, r]));
@@ -57,6 +59,9 @@ export function analyzeCsv(text: string, today: string): Preview {
 
   return assemblePreview(records, [...copyNotice(copyOf.size), ...fileNotices(rows, homeOf, columns, ignored)]);
 }
+
+/** Rows of the same home, in file order. The first is always kept, because it identifies the home. */
+export const otherRows = (rows: number[], row: number) => rows.filter((r) => r !== row).slice(0, LIMITS.listed.rows);
 
 /** Counts everything a preview reports, from its records alone, so a saved import adds up the same way. */
 export function assemblePreview(records: PreviewRecord[], notices: string[]): Preview {

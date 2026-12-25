@@ -24,7 +24,8 @@ Built in milestones. Each one is tested before the next starts.
 - [x] Review screen and decision history
 - [x] Import rollback
 - [x] CSV export of trusted records
-- [ ] Mobile check and unseen-data tests
+- [x] Unseen-data tests
+- [ ] Mobile check
 
 ## Try it
 
@@ -190,6 +191,8 @@ The database tests save files through the real endpoint and check that every val
 
 The other tests cover each cleaning rule, duplicate matching, apartment units, shifted and malformed rows, unreadable files, and both challenge files. One test compares every value the engine keeps with the clean file, leaving out disputed prices, and expects no mismatches.
 
+`src/engine/unseen.test.ts` covers data unlike the sample: unusual addresses and places, malformed files, ambiguous dates and very repetitive files. It also invents files from real US cities, corrupts them, and checks that nothing untrue is trusted and no two homes are merged. Run more of them with `UNSEEN_SEEDS=300 npx vitest run src/engine/unseen.test.ts`.
+
 ## Data
 
 `data/` holds the synthetic files supplied with the challenge. `messy-properties.csv` is the import to clean. `properties.csv` is used only as an answer key in tests, never as an input to the cleaning rules.
@@ -199,6 +202,9 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - City and ZIP checks use the open-source `zipcodes` list, which has gaps. A ZIP or city it does not know is accepted, not flagged.
 - An unquoted comma shifts a row's values. Rows with the wrong number of columns are rejected, but if a value is also missing the count can look right, and only the checks on each value can catch it.
 - Everyone shares one passcode, so names on imports and decisions are taken on trust. A false file could put a home's values in doubt for everyone, until that import is rolled back.
+- A believable wrong number is noticed only if another record of the home disagrees.
+- "10A Oak St" and "10 Oak St Unit A" are treated as two homes, and nothing asks whether they are one.
+- An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
 - A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first, until the first is rolled back.

@@ -1,7 +1,7 @@
 import { cityOfZip, isKnownCity, similarKnownCity, zipFitsCity } from "./geography";
-import { editDistance, splitUnit } from "./normalize";
+import { editDistance, fold, placeKey, splitUnit, STREET_TYPE } from "./normalize";
 import { LIMITS } from "./rules";
-import { conflictIssue, findConflicts, mayBeSeparateUnits } from "./trust";
+import { conflictIssue, findConflicts, listed, mayBeSeparateUnits } from "./trust";
 import type { CleanRecord, Field, Issue, IssueCode } from "./types";
 
 export type Working = { row: number; clean: CleanRecord; issues: Issue[]; usable: boolean };
@@ -80,7 +80,7 @@ export function checkZipAgainstCity(records: Working[]): void {
 
 /** Identifies a home by its full address. Null without one, because then a person has to place the record. */
 export function homeKey({ address, city, state }: CleanRecord): string | null {
-  return address && city && state ? `${address}|${city}|${state}`.toLowerCase() : null;
+  return address && city && state ? `${fold(address)}|${placeKey(city)}|${state.toLowerCase()}` : null;
 }
 
 /** Two records are the same home only if address, city and state all match. IDs are never used. */
@@ -135,7 +135,7 @@ export function reconcileHome(records: Working[]): void {
       if (issue.code === "zip_incomplete" && !String(match.value).includes(issue.original.trim())) continue;
       issue.outcome = "filled";
       issue.value = String(match.value);
-      issue.reason = `${issue.reason} Filled from row${match.rows.length > 1 ? "s" : ""} ${match.rows.join(", ")} for the same home.`;
+      issue.reason = `${issue.reason} Filled from row${match.rows.length > 1 ? "s" : ""} ${listed(match.rows.map(String))} for the same home.`;
       Object.assign(clean, { [field]: match.value });
     }
   }
@@ -147,13 +147,13 @@ export function flagPossibleDuplicates(homes: Map<string, Working[]>): void {
   for (const records of homes.values()) {
     const { address, city, state } = records[0].clean;
     const parts = splitUnit(address!);
-    const [number, ...street] = parts.street.toLowerCase().split(" ");
+    const [number, ...street] = fold(parts.street).split(" ");
     const key = `${number}|${state}`;
     buckets.set(key, [...(buckets.get(key) ?? []), { street: street.join(" "), unit: parts.unit, city, records }]);
   }
   for (const bucket of buckets.values()) {
     for (const home of bucket.filter((h) => !h.unit)) {
-      const unit = bucket.find((h) => h.unit && h.street === home.street && h.city === home.city);
+      const unit = bucket.find((h) => h.unit && h.street === home.street && sameCity(h, home));
       if (!unit) continue;
       for (const { clean, issues } of home.records) {
         issues.push({
@@ -162,25 +162,27 @@ export function flagPossibleDuplicates(homes: Map<string, Working[]>): void {
         });
       }
     }
+    const alike = new Map<Working[], Working[]>();
     for (let i = 0; i < bucket.length; i++) {
       for (let j = i + 1; j < bucket.length; j++) {
         const [a, b] = [bucket[i], bucket[j]];
-        if (a.city && b.city && a.city.toLowerCase() !== b.city.toLowerCase()) continue;
+        if (a.city && b.city && !sameCity(a, b)) continue;
         const sameUnit = a.unit === b.unit; // Different units are different homes.
         if (!(sameUnit && similarStreets(a.street, b.street)) && !unlabeledUnit(a, b) && !unlabeledUnit(b, a)) continue;
-        for (const [from, to] of [[a, b], [b, a]]) {
-          const other = to.records[0];
-          for (const { clean, issues } of from.records) {
-            issues.push({
-              code: "possible_duplicate", outcome: "review", field: "address", original: clean.address!, value: null,
-              reason: `May be the same home as ${other.clean.address} on row ${other.row}.`,
-            });
-          }
-        }
+        alike.set(a.records, [...(alike.get(a.records) ?? []), b.records[0]]);
+        alike.set(b.records, [...(alike.get(b.records) ?? []), a.records[0]]);
+      }
+    }
+    for (const [records, others] of alike) {
+      const reason = `May be the same home as ${listed(others.map((o) => `${o.clean.address} on row ${o.row}`))}.`;
+      for (const { clean, issues } of records) {
+        issues.push({ code: "possible_duplicate", outcome: "review", field: "address", original: clean.address!, value: null, reason });
       }
     }
   }
 }
+
+const sameCity = (a: { city: string | null }, b: { city: string | null }) => placeKey(a.city ?? "") === placeKey(b.city ?? "");
 
 /** "10 Oak St 4B" may be "10 Oak St Unit 4B", but "10 County Rd 5" is a road, so only a person can say. */
 function unlabeledUnit(a: { street: string; unit: string | null }, b: { street: string; unit: string | null }): boolean {
@@ -188,7 +190,25 @@ function unlabeledUnit(a: { street: string; unit: string | null }, b: { street: 
 }
 
 function similarStreets(a: string, b: string): boolean {
-  if (/\d/.test(a) || /\d/.test(b)) return a === b; // "5th" and "6th", or two units, are not typos.
-  const name = (s: string) => s.replace(/ (st|ave|rd|dr|ln|ct|blvd|pl|cir|ter|pkwy|hwy|trl|way)$/, "");
-  return name(a) === name(b) || (Math.min(a.length, b.length) >= 6 && editDistance(a, b) <= 1);
+  const [x, y] = [compass(a), compass(b)];
+  // "N Oak St" and "S Oak St" are two streets. "Oak St" may be either of them, with something left out.
+  if (x.street === y.street) return !x.direction || !y.direction || x.direction === y.direction;
+  if (x.direction !== y.direction) return false;
+  // "North St" and "N St" may be one street, or N may be a letter.
+  const initial = (s: string) => s.replace(/^(north|south|east|west)(?= \S+$)/, (word) => word[0]);
+  if (initial(a) === initial(b)) return true;
+  if (/\d/.test(a) || /\d/.test(b)) return false; // "5th" and "6th", or two units, are not typos.
+  const name = (s: string) => s.replace(STREET_TYPE, "");
+  if (name(x.street) === name(y.street)) return true;
+  if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 1) return false;
+  // "Avenue A" and "Avenue B" are two streets.
+  const [p, q] = [a.split(" "), b.split(" ")];
+  if (p.length === q.length && p.some((word, i) => word !== q[i] && word.length === 1 && q[i].length === 1)) return false;
+  return editDistance(a, b) <= 1;
+}
+
+/** Splits a direction from the start or end of a street, unless the direction is the whole name. */
+function compass(street: string): { street: string; direction: string } {
+  const m = /^(?:([ns][ew]?|[ew]) (?=\S+ \S)(.+)|(.+) ([ns][ew]?|[ew]))$/.exec(street);
+  return m ? { street: m[2] ?? m[3], direction: m[1] ?? m[4] } : { street, direction: "" };
 }

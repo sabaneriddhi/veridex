@@ -1,6 +1,7 @@
+import { cityOfZip, isKnownCity } from "./geography";
 import {
   isBlank, isPlainNumber, splitUnit, normalizeUnit, normalizeAddress, normalizeCity, normalizeDate, normalizeLabel,
-  normalizeState, normalizeZip, parseNumber, type DateOrders,
+  normalizeState, normalizeZip, parseNumber, placeKey, type DateOrders,
 } from "./normalize";
 import { LIMITS } from "./rules";
 import type { CleanRecord, Field, Issue, IssueCode, Outcome, RawRow } from "./types";
@@ -64,7 +65,10 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
 
   // Location
   const addressText = raw.address ?? "";
-  const street = withoutLocation(addressText, raw.city ?? "", raw.state ?? "");
+  const cityText = raw.city ?? "";
+  const stateText = raw.state ?? "";
+  const state = normalizeState(stateText);
+  const { street, zip: zipInAddress } = withoutLocation(addressText, cityText, stateText);
   let address = normalizeAddress(street);
   const unit = normalizeUnit(raw.unit);
   let unitAdded = false;
@@ -77,7 +81,7 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
       add("address_conflict", "review", "address", null, `The address says ${written}, but the unit column says ${unit}.`);
     }
   }
-  if (/,[^,]+,\s*[a-z]{2}\.?(\s+\d{5}(-\d{4})?)?\s*$/i.test(street)) {
+  if (address !== null && namesAnotherPlace(street, state)) {
     add("address_conflict", "review", "address", null, "The address names a different city or state from the other columns.");
   }
   if (address === null) {
@@ -86,13 +90,13 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
     add("address_format", "fixed", "address", address, unitAdded ? "Added the unit from the unit column, and standardized the format." : "Standardized spacing, casing, street type and unit.");
   }
 
-  const cityText = raw.city ?? "";
-  const city = isBlank(cityText) ? null : normalizeCity(cityText);
-  if (city === null) add("city_missing", "review", "city", null, "No city was supplied.");
+  // Some files repeat the state after the city, as in "Dallas, TX".
+  const cityOnly = /^(.+?),\s*([^,]+)$/.exec(cityText);
+  const cityName = cityOnly && state && normalizeState(cityOnly[2]) === state ? cityOnly[1] : cityText;
+  const city = isBlank(cityName) || !/\p{L}/u.test(cityName) ? null : normalizeCity(cityName);
+  if (city === null) add("city_missing", "review", "city", null, isBlank(cityText) ? "No city was supplied." : "This is not a city name.");
   else if (city !== cityText) add("city_format", "fixed", "city", city, "Standardized spacing, casing and abbreviations.");
 
-  const stateText = raw.state ?? "";
-  const state = normalizeState(stateText);
   if (state === null) add("state_invalid", "review", "state", null, isBlank(stateText) ? "No state was supplied." : "This is not a US state.");
   else if (state !== stateText) add("state_format", "fixed", "state", state, "Standardized to the two-letter code.");
 
@@ -106,11 +110,14 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
         add("zip_incomplete", "review", "zip", null, "A ZIP needs five digits, and the missing part cannot be guessed safely.");
       } else if (result.kind === "invalid") {
         add("zip_invalid", "review", "zip", null, "This is not a real ZIP.");
-      } else if (result.kind === "wrong_state") {
+      } else if (result.kind === "wrong_state" && !(state && cityOfZip(result.zip, state))) { // A few ZIPs cross a state line.
         add("zip_wrong_state", "review", "zip", null, `${result.zip} is not a ZIP used in ${state}.`);
       } else {
         zip = result.zip;
         if (zip !== raw.zip) add("zip_format", "fixed", "zip", zip, "Standardized to five digits.");
+        if (zipInAddress && zipInAddress !== zip) {
+          add("address_conflict", "review", "address", null, `The address says ZIP ${zipInAddress}, but the ZIP column says ${zip}.`);
+        }
       }
     }
   }
@@ -149,6 +156,12 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
     year_built = null;
   }
 
+  let lot_sqft = optional("lot_sqft");
+  if (lot_sqft !== null && lot_sqft > 0 && lot_sqft < LIMITS.smallestLotSqft) {
+    add("number_unreadable", "review", "lot_sqft", null, `${lot_sqft} square feet is too small for a lot. It may be in acres.`);
+    lot_sqft = null;
+  }
+
   // Labels and dates
   const label = (field: "property_type" | "status") => {
     const text = raw[field];
@@ -170,7 +183,7 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
     } else {
       listed_date = result.date;
       if (result.kind === "assumed") {
-        add("date_assumed", "fixed", "listed_date", listed_date, `Read as ${result.order}, like every clear date in this file written the same way.`);
+        add("date_assumed", "fixed", "listed_date", listed_date, `Read as ${result.order}, like every clear date this source writes the same way.`);
       } else if (listed_date !== raw.listed_date) {
         add("date_format", "fixed", "listed_date", listed_date, "Standardized to year-month-day.");
       }
@@ -183,7 +196,7 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
   return {
     clean: {
       address, city, state, zip, property_type, beds, baths, sqft, year_built,
-      lot_sqft: optional("lot_sqft"),
+      lot_sqft,
       list_price,
       arv_estimate: arv,
       repair_estimate: optional("repair_estimate"),
@@ -198,10 +211,34 @@ export function validateRecord(raw: RawRow, ctx: Context): { clean: CleanRecord;
   };
 }
 
-/** Drops a repeated ", Dallas, TX 75236" from the end of an address, only if it matches the other columns. */
-function withoutLocation(address: string, city: string, state: string): string {
-  const m = /^(.+?),\s*([^,]+),\s*([a-z]{2})\.?(?:\s+\d{5}(?:-\d{4})?)?\s*$/i.exec(address);
-  if (!m || isBlank(city)) return address;
-  const same = normalizeCity(m[2]) === normalizeCity(city) && normalizeState(m[3]) === normalizeState(state);
-  return same ? m[1] : address;
+/**
+ * Drops a repeated ", Dallas, TX 75236" from the end of an address, only if it matches the other columns.
+ * Returns the ZIP it carried, so a contradiction can be reported.
+ */
+function withoutLocation(address: string, city: string, state: string): { street: string; zip: string | null } {
+  const kept = { street: address, zip: null };
+  if (isBlank(city)) return kept;
+  const text = address.trim().replace(/,\s*/g, ", ").replace(/[,\s]+(usa|u\.s\.a\.?|united states)$/i, "");
+  const zip = /[,\s]+(\d{5})(?:-\d{4})?$/.exec(text);
+  let words = (zip ? text.slice(0, zip.index) : text).split(/\s+/);
+  const ending = (n: number) => words.slice(-n).join(" ").replace(/,$/, "");
+
+  const wanted = normalizeState(state);
+  const stateWords = wanted === null ? undefined : [1, 2, 3].find((n) => normalizeState(ending(n)) === wanted);
+  if (stateWords) words = words.slice(0, -stateWords);
+  else if (zip) return kept; // Five digits alone may be a road number.
+  const place = placeKey(normalizeCity(city));
+  for (let n = 1; n <= 4 && n < words.length; n++) {
+    const street = words.slice(0, -n).join(" ");
+    if (placeKey(normalizeCity(ending(n))) !== place) continue;
+    if ((stateWords || street.endsWith(",")) && normalizeAddress(street) !== null) return { street, zip: zip?.[1] ?? null };
+  }
+  return kept;
+}
+
+/** Whether what follows the last commas of an address is a place other than the one in the columns. */
+function namesAnotherPlace(street: string, state: string | null): boolean {
+  const parts = street.split(",").map((p) => p.replace(/\s+\d{5}(-\d{4})?\s*$/, "").trim()).filter((p) => p !== "" && !/^\d{5}(-\d{4})?$/.test(p));
+  if (parts.length >= 3 && normalizeState(parts.at(-1)!) !== null) return true;
+  return parts.length === 2 && state !== null && splitUnit(parts[1]).unit === null && isKnownCity(normalizeCity(parts[1]), state);
 }

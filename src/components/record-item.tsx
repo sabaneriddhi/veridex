@@ -53,7 +53,7 @@ export function RecordItem({ record }: { record: PreviewRecord }) {
         <div className="px-4 pt-3 pb-4 text-sm">
           <p className="text-muted">
             {[recordId, `row ${row}`, clean.source && `from ${clean.source}`,
-              duplicateRows.length > 0 && `same home as row${duplicateRows.length > 1 ? "s" : ""} ${duplicateRows.join(", ")}`,
+              duplicateRows.length > 0 && `same home as row${duplicateRows.length > 1 ? "s" : ""} ${duplicateRows.slice(0, 10).join(", ")}${duplicateRows.length > 10 ? " and more" : ""}`,
             ].filter(Boolean).join(" · ")}
           </p>
           {sorted.length === 0 ? (

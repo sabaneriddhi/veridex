@@ -1,4 +1,4 @@
-import { ISSUE_LABELS } from "./rules";
+import { ISSUE_LABELS, LIMITS } from "./rules";
 import type { CleanRecord, Decision, Field, Issue, PreviewRecord } from "./types";
 
 /**
@@ -142,13 +142,19 @@ const NAMES: Record<TrustedFieldName, string> = {
   repair_estimate: "repair cost", rent_estimate_monthly: "monthly rent",
 };
 
+/** "a, b, c", cut short when there are many. */
+export function listed(items: string[]): string {
+  const max = LIMITS.listed.inMessage;
+  return items.slice(0, max).join(", ") + (items.length > max ? ` and ${(items.length - max).toLocaleString("en-US")} more` : "");
+}
+
 /** The issue that sends a conflict to a person. `who` is what disagrees, such as "Records at this address". */
 export function conflictIssue({ field, values }: Conflict, original: Value, who: string): Issue {
   const why = field === "list_price" ? "" : isFact(field) ? " They may be separate units." : " Nothing shows which is most recent.";
   return {
     code: field === "list_price" ? "price_conflict" : "detail_conflict",
     outcome: "review", field, original: String(original), value: null,
-    reason: `${who} disagree on ${NAMES[field]}: ${values.map((v) => formatValue(field, v)).join(", ")}.${why}`,
+    reason: `${who} disagree on ${NAMES[field]}: ${listed(values.map((v) => formatValue(field, v)))}.${why}`,
   };
 }
 

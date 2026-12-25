@@ -42,7 +42,8 @@ export function parseCsv(text: string): ParsedFile {
     throw new ImportError("This looks like an Excel workbook. Save it as CSV and upload that file.");
   }
   if (text.includes("\0")) throw new ImportError("This file contains binary data. Save it as a plain CSV and try again.");
-  const { data, errors } = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false });
+  const { data, errors } = Papa.parse<string[]>(text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), // Files joined together can mix line endings.
+    { skipEmptyLines: false });
   const badQuote = errors.find((e) => e.type === "Quotes");
   if (badQuote) {
     throw new ImportError(

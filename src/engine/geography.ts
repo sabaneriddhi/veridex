@@ -1,5 +1,5 @@
 import data from "zipcodes/lib/codes";
-import { editDistance } from "./normalize";
+import { editDistance, normalizeCity, placeKey } from "./normalize";
 import { LIMITS } from "./rules";
 
 /**
@@ -9,6 +9,7 @@ import { LIMITS } from "./rules";
 type Point = { latitude: number; longitude: number };
 type City = { name: string; points: Point[] };
 
+const keyOf = (city: string) => placeKey(normalizeCity(city));
 const cities = new Map<string, Map<string, City>>();
 const areas = new Map<string, Point[]>();
 const similar = new Map<string, string | null>();
@@ -16,15 +17,15 @@ const similar = new Map<string, string | null>();
 for (const { zip, city, state, latitude, longitude } of Object.values(data.codes)) {
   const point = { latitude, longitude };
   const inState = cities.get(state) ?? new Map<string, City>();
-  const entry = inState.get(city.toLowerCase()) ?? { name: city, points: [] };
+  const entry = inState.get(keyOf(city)) ?? { name: city, points: [] };
   entry.points.push(point);
-  inState.set(city.toLowerCase(), entry);
+  inState.set(keyOf(city), entry);
   cities.set(state, inState);
   const area = `${state}${zip.slice(0, 3)}`;
   areas.set(area, [...(areas.get(area) ?? []), point]);
 }
 
-const findCity = (city: string, state: string) => cities.get(state)?.get(city.toLowerCase());
+const findCity = (city: string, state: string) => cities.get(state)?.get(keyOf(city));
 
 export const isKnownCity = (city: string, state: string): boolean => findCity(city, state) !== undefined;
 
@@ -39,7 +40,7 @@ export function similarKnownCity(city: string, state: string): string | null {
   const cached = similar.get(key);
   if (cached !== undefined) return cached;
   const near = [...(cities.get(state)?.values() ?? [])].filter(
-    (c) => editDistance(c.name.toLowerCase(), city.toLowerCase()) === 1,
+    (c) => editDistance(placeKey(c.name), placeKey(city)) === 1,
   );
   const result = near.length === 1 ? near[0].name : null;
   if (similar.size > 5_000) similar.clear();
@@ -55,7 +56,7 @@ export function zipFitsCity(zip: string, city: string, state: string): boolean {
   const claimed = findCity(city, state);
   if (!claimed) return true;
   const actualName = cityOfZip(zip, state);
-  if (actualName?.toLowerCase() === city.toLowerCase()) return true;
+  if (actualName && keyOf(actualName) === keyOf(city)) return true;
 
   const { maxMiles, largeCityZips } = LIMITS.cityZip;
   const actual = actualName ? findCity(actualName, state) : undefined;

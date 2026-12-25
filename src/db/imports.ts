@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { analyzeCsv, assemblePreview } from "@/engine/analyze";
+import { analyzeCsv, assemblePreview, otherRows } from "@/engine/analyze";
 import { homeKey } from "@/engine/match";
 import { parseCsv } from "@/engine/parse";
 import { conflictsWithSaved, isCopy, isOpen, needsPerson, trustedHomes, type Evidence, type OtherRecord } from "@/engine/trust";
@@ -189,7 +189,7 @@ export async function loadImport(db: Pool | PoolClient, id: string): Promise<Sav
     status: r.status as RecordStatus,
     duplicateRows: r.is_exact_copy
       ? [firstRow.get(content(r.cells))!]
-      : (rowsOfHome.get(r.home_id) ?? []).filter((row) => row !== r.row_number),
+      : otherRows(rowsOfHome.get(r.home_id) ?? [], r.row_number),
   }));
   const rowOfKey = new Map<string, number>(rows.filter((r) => r.match_key && !r.is_exact_copy).map((r) => [r.match_key, r.row_number]));
   const others = (await savedRecords(db, [...rowOfKey.keys()], id))
