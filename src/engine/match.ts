@@ -1,0 +1,143 @@
+import { editDistance } from "./normalize";
+import { LIMITS } from "./rules";
+import type { CleanRecord, Field, Issue, IssueCode } from "./types";
+
+export type Working = { row: number; clean: CleanRecord; issues: Issue[]; usable: boolean };
+
+/**
+ * Corrects city typos using the file itself. "Kansas Cty" becomes "Kansas City" only when
+ * the likely spelling is one letter away, much more common, in the same state, and the ZIP does not object.
+ */
+export function correctCitySpelling(records: Working[]): void {
+  const places = new Map<string, { city: string; state: string; count: number; zip3: Set<string> }>();
+  for (const { clean } of records) {
+    if (!clean.city || !clean.state) continue;
+    const key = `${clean.city}|${clean.state}`;
+    const place = places.get(key) ?? { city: clean.city, state: clean.state, count: 0, zip3: new Set<string>() };
+    place.count++;
+    if (clean.zip) place.zip3.add(clean.zip.slice(0, 3));
+    places.set(key, place);
+  }
+  const all = [...places.values()];
+  const { minCount, minRatio, minLength } = LIMITS.citySpelling;
+  const corrections = new Map<string, string>();
+  for (const [key, place] of places) {
+    const matches = all.filter((other) =>
+      other.state === place.state && other.city !== place.city && place.city.length >= minLength &&
+      other.count >= minCount && other.count >= place.count * minRatio &&
+      editDistance(place.city.toLowerCase(), other.city.toLowerCase()) === 1 &&
+      (place.zip3.size === 0 || other.zip3.size === 0 || [...place.zip3].some((z) => other.zip3.has(z))));
+    if (matches.length === 1) corrections.set(key, matches[0].city);
+  }
+
+  for (const { clean, issues } of records) {
+    const better = corrections.get(`${clean.city}|${clean.state}`);
+    if (!better || !clean.city) continue;
+    const formatted = issues.findIndex((i) => i.code === "city_format");
+    const original = formatted >= 0 ? issues.splice(formatted, 1)[0].original : clean.city;
+    issues.push({
+      code: "city_spelling", outcome: "fixed", field: "city", original, value: better,
+      reason: `One letter away from ${better}, which is far more common in this file.`,
+    });
+    clean.city = better;
+  }
+}
+
+/** Two records are the same home only if address, city and state all match. IDs are never used. */
+export function groupByHome(records: Working[]): Map<string, Working[]> {
+  const homes = new Map<string, Working[]>();
+  for (const record of records) {
+    const { address, city, state } = record.clean;
+    if (!record.usable || !address) continue;
+    // Without a full location, a record stays on its own until a person places it.
+    const key = city && state ? `${address}|${city}|${state}`.toLowerCase() : `row ${record.row}`;
+    homes.set(key, [...(homes.get(key) ?? []), record]);
+  }
+  return homes;
+}
+
+const FILLABLE: Partial<Record<IssueCode, "zip" | "list_price" | "beds" | "baths" | "sqft">> = {
+  zip_missing: "zip", zip_incomplete: "zip", zip_wrong_state: "zip",
+  price_missing: "list_price", price_implausible: "list_price",
+  beds_missing: "beds", beds_implausible: "beds",
+  baths_missing: "baths", baths_implausible: "baths",
+  sqft_missing: "sqft", sqft_implausible: "sqft",
+};
+const COMPARED = ["zip", "list_price", "beds", "baths", "sqft", "year_built", "property_type"] as const;
+
+const NAMES: Record<(typeof COMPARED)[number], string> = {
+  zip: "ZIP", list_price: "price", beds: "bedrooms", baths: "bathrooms", sqft: "square footage",
+  year_built: "year built", property_type: "property type",
+};
+
+/** Compares records of one home: flags disagreements, then fills gaps the others agree on. */
+export function reconcileHome(records: Working[]): void {
+  if (records.length < 2) return;
+  const agreed = new Map<Field, { value: string | number; rows: number[] }>();
+
+  for (const field of COMPARED) {
+    const holders = records.filter((r) => r.clean[field] !== null);
+    const values = new Set(holders.map((r) => r.clean[field]!));
+    if (values.size === 1) {
+      agreed.set(field, { value: [...values][0], rows: holders.map((r) => r.row) });
+    } else if (values.size > 1) {
+      const listed = [...values].map((v) => (field === "list_price" ? `$${v.toLocaleString("en-US")}` : v)).join(", ");
+      for (const { clean, issues } of holders) {
+        issues.push({
+          code: field === "list_price" ? "price_conflict" : "detail_conflict",
+          outcome: "review", field, original: String(clean[field]), value: null,
+          reason: `Records for this home disagree on ${NAMES[field]}: ${listed}.`,
+        });
+      }
+    }
+  }
+
+  for (const { clean, issues } of records) {
+    for (const issue of issues) {
+      const field = FILLABLE[issue.code];
+      const match = field && agreed.get(field);
+      if (!field || !match) continue;
+      // An incomplete ZIP is still evidence: the full one has to contain it.
+      if (issue.code === "zip_incomplete" && !String(match.value).includes(issue.original.trim())) continue;
+      issue.outcome = "filled";
+      issue.value = String(match.value);
+      issue.reason = `${issue.reason} Filled from row${match.rows.length > 1 ? "s" : ""} ${match.rows.join(", ")} for the same home.`;
+      Object.assign(clean, { [field]: match.value });
+    }
+  }
+}
+
+/** Flags homes whose addresses are almost the same. They are never merged automatically. */
+export function flagPossibleDuplicates(homes: Map<string, Working[]>): void {
+  const buckets = new Map<string, { street: string; city: string | null; records: Working[] }[]>();
+  for (const records of homes.values()) {
+    const { address, city, state } = records[0].clean;
+    const [number, ...street] = address!.toLowerCase().split(" ");
+    const key = `${number}|${state}`;
+    buckets.set(key, [...(buckets.get(key) ?? []), { street: street.join(" "), city, records }]);
+  }
+  for (const bucket of buckets.values()) {
+    for (let i = 0; i < bucket.length; i++) {
+      for (let j = i + 1; j < bucket.length; j++) {
+        const [a, b] = [bucket[i], bucket[j]];
+        if (a.city && b.city && a.city.toLowerCase() !== b.city.toLowerCase()) continue;
+        if (!similarStreets(a.street, b.street)) continue;
+        for (const [from, to] of [[a, b], [b, a]]) {
+          const other = to.records[0];
+          for (const { clean, issues } of from.records) {
+            issues.push({
+              code: "possible_duplicate", outcome: "review", field: "address", original: clean.address!, value: null,
+              reason: `May be the same home as ${other.clean.address} on row ${other.row}.`,
+            });
+          }
+        }
+      }
+    }
+  }
+}
+
+function similarStreets(a: string, b: string): boolean {
+  if (/\d/.test(a) || /\d/.test(b)) return a === b; // "5th" and "6th", or two units, are not typos.
+  const name = (s: string) => s.replace(/ (st|ave|rd|dr|ln|ct|blvd|pl|cir|ter|pkwy|hwy|trl|way)$/, "");
+  return name(a) === name(b) || (Math.min(a.length, b.length) >= 6 && editDistance(a, b) <= 1);
+}
