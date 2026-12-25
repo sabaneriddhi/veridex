@@ -34,6 +34,8 @@ Build window: Dec 24, 2026, 7:23 PM to Dec 25, 2026, 7:23 PM (US Eastern).
 26. **Decision:** Export only settled homes by default, and leave undecided values blank in the full export. **Options:** export the best guess; leave undecided homes out; blank and labelled. **Why:** Once a value is in someone's spreadsheet, nobody can see that it was in doubt.
 27. **Decision:** Test on invented files whose true values are known. **Options:** more hand-written cases only; also generate files. **Why:** Rules tuned on one sample can fail elsewhere. The generator uses real cities from the whole country, writes each home the way several careless sources would, and checks that nothing untrue is trusted and no two homes are merged.
 28. **Decision:** Use a date order only if the same source shows it. **Options:** one order per file; one per source. **Why:** A file can combine American and European feeds. This changes nothing in the sample, where every source has clear dates of its own.
+29. **Decision:** Score sources on the data as it arrived, from four parts whose weights are shown to the user. **Options:** count problems left after fixing; score the original data; let a model judge. **Why:** Fixing a source's mistakes should not make the source look reliable. Listing the same home as another source costs nothing, because that is how conflicts are found.
+30. **Decision:** Show import names on the public quality page only after unlocking. **Options:** list everything; hide the page; hide names and links. **Why:** Saved imports open with an unlisted link, and a public list would have given those links away.
 
 ## Assumptions
 

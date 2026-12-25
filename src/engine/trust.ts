@@ -93,7 +93,7 @@ const NUMBERS = new Set<Field>([
   "beds", "baths", "sqft", "year_built", "lot_sqft", "list_price", "arv_estimate", "repair_estimate", "rent_estimate_monthly", "days_listed",
 ]);
 /** Decisions are saved as text. */
-const decidedValue = (field: Field, d: Decision): Value | null => (d.value !== null && NUMBERS.has(field) ? Number(d.value) : d.value);
+export const decidedValue = (field: Field, d: Decision): Value | null => (d.value !== null && NUMBERS.has(field) ? Number(d.value) : d.value);
 
 /** A date still to come was flagged when the file was read, so it settles nothing unless a person approves it. */
 const holds = (r: Evidence, field: Field) =>

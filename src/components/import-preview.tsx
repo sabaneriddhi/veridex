@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { measureQuality } from "@/engine/quality";
 import type { OtherRecord } from "@/engine/trust";
 import type { IssueCode, Preview, RecordStatus } from "@/engine/types";
+import { QualityDashboard } from "./quality-dashboard";
 import { RecordItem } from "./record-item";
 import { TrustedHomes } from "./trusted-homes";
 
@@ -38,6 +40,9 @@ export function ImportPreview({ name, preview, note, action, others, hideHomes, 
     pick(null, code === next ? null : next);
     document.getElementById("records")?.scrollIntoView({ block: "start" });
   };
+
+  const quality = useMemo(
+    () => (hideHomes ? [] : measureQuality([{ records, others }]).map((q) => ({ ...q, label: q.key }))), [records, others, hideHomes]);
 
   const found = issues.reduce((n, i) => n + i.fixed + i.filled + i.review + i.rejected, 0);
   const left = issues.reduce((n, i) => n + i.review + i.rejected, 0);
@@ -84,6 +89,13 @@ export function ImportPreview({ name, preview, note, action, others, hideHomes, 
       )}
 
       {!hideHomes && <TrustedHomes records={records} others={others} importId={importId} />}
+
+      {quality.length > 0 && (
+        <section id="quality" className="mt-10 scroll-mt-4">
+          <h2 className="text-lg font-semibold">Quality by source</h2>
+          <QualityDashboard rows={quality} noun="source" />
+        </section>
+      )}
 
       {issues.length > 0 && (
         <section className="mt-10">

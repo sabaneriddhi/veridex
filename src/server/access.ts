@@ -39,7 +39,7 @@ export function createSession(now = Date.now()): string {
 
 export type Access = "unlocked" | "locked" | "off";
 
-export function accessOf(request: Request, now = Date.now()): Access {
+export function accessOf(request: { headers: Pick<Headers, "get"> }, now = Date.now()): Access {
   const secret = passcode();
   if (!secret) return "off";
   const cookie = request.headers.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);

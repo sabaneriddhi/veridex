@@ -20,7 +20,7 @@ Built in milestones. Each one is tested before the next starts.
 - [x] Database schema with protected originals and automatic audit history
 - [x] Saved imports, with every original row kept and linked to its import
 - [x] One trusted record per home, with uncertain conflicts sent to review
-- [ ] Results screen with quality by source
+- [x] Data quality dashboard by source and import
 - [x] Review screen and decision history
 - [x] Import rollback
 - [x] CSV export of trusted records
@@ -34,6 +34,8 @@ Open the live URL and choose **Try the sample file**, or upload your own CSV. Th
 Anyone can check files and read saved imports. Saving and deciding need the team passcode.
 
 Nothing is saved until you unlock the page, enter your name and choose **Save import**. The saved import has its own link, and saving the same file again leads back to it. There are no accounts, so names are not checked, and anyone with the link can read the import. Do not save files with private data.
+
+Every file shows its **quality by source**, saved or not: record counts, completeness, errors, duplicates, unresolved conflicts and a trust score. **Data quality** at the top of the site compares sources and imports across all saved files. File names appear there only after unlocking, because import links are not listed in public. The page explains how the score is worked out, and its weights are in `src/engine/rules.ts`.
 
 On a saved import, choose **Review** to settle what the rules could not. Each question shows why it was flagged, the values side by side, and what every record says. Approve a value, enter another, or leave it unknown. Any decision can be reopened, and the history keeps every step.
 
@@ -55,6 +57,7 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/engine/match.ts` | Finds duplicates and compares records of the same home |
 | `src/engine/geography.ts` | Checks cities and ZIPs against a list of real US places |
 | `src/engine/trust.ts` | Chooses the trusted value for each home, or asks a person |
+| `src/engine/quality.ts` | Measures sources and imports, and works out trust scores |
 | `src/engine/export.ts` | Writes homes as CSV |
 | `src/engine/decision.ts` | Checks a value typed by a reviewer |
 | `src/engine/rules.ts` | Every threshold, in one place |
@@ -67,6 +70,8 @@ Next.js and TypeScript, hosted on Vercel, with a Postgres database on Neon. The 
 | `src/app/imports/[id]/review` | The review screen |
 | `src/app/api/imports/[id]/decisions` | Saves a reviewer's decision |
 | `src/app/api/imports/[id]/rollback` | Rolls back an import |
+| `src/app/quality` | The data quality page |
+| `src/db/quality.ts` | Loads saved imports for it |
 | `src/app/api/imports/[id]/export` | Downloads an import's homes as CSV |
 | `src/db/rollback.ts` | Rolls back an import, and asks about conflicts it leaves behind |
 | `src/db/decisions.ts` | Saves decisions, and reads their history |
@@ -205,6 +210,8 @@ The other tests cover each cleaning rule, duplicate matching, apartment units, s
 - A believable wrong number is noticed only if another record of the home disagrees.
 - "10A Oak St" and "10 Oak St Unit A" are treated as two homes, and nothing asks whether they are one.
 - An import keeps the address format of the version that saved it. Direction words were not shortened until December 25, so "10 North Oak St" in an older import is not matched with "10 N Oak St" in a newer file. Roll the old one back and import it again.
+- The trust score's weights are a judgment call. It measures how clean and consistent a source's data is, not whether it is true: a source that is wrong alone and neatly formatted still scores well.
+- The data quality page covers the newest imports, up to 10,000 records, and says when older ones are left out.
 - A decision applies to that home in every import.
 - The review screen can confirm a doubtful address, but cannot change one or merge two homes. Correct the file and import it again.
 - A corrected copy of a saved file counts as a second file, so its corrections are reported as conflicts with the first, until the first is rolled back.

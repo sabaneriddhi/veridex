@@ -20,6 +20,9 @@ export const LIMITS = {
   cityZip: { maxMiles: 25, largeCityZips: 5 },
   /** How many values, homes or rows one message lists, so a file of near-copies cannot produce a huge result. */
   listed: { inMessage: 5, rows: 50 },
+  /** The trust score's points, which add up to 100, how many records a source needs to
+   * get one, and the difference below which scores are called close. */
+  quality: { minRecords: 10, weights: { complete: 30, correct: 30, agreed: 25, unique: 15 }, closeScores: 5 },
 } as const;
 
 export const ISSUE_LABELS: Record<IssueCode, string> = {
