@@ -8,12 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:check": "node --env-file-if-exists=.env.local scripts/check-db.mjs"
   },
   "dependencies": {
     "geist": "^1.10.0",
     "next": "16.5.3",
     "papaparse": "^5.7.2",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zipcodes": "^8.0.0"
@@ -22,6 +24,7 @@
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/papaparse": "^5.5.3",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

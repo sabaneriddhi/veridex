@@ -1,9 +1,17 @@
+import { databaseStatus } from "@/db/client";
+
 export const dynamic = "force-dynamic";
 
-/** Deployment check: confirms the app is up and which commit is running. */
-export function GET() {
-  return Response.json({
-    status: "ok",
-    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
-  });
+/** Deployment check: which commit is running, and whether the database answers. */
+export async function GET() {
+  const database = await databaseStatus();
+  const healthy = database !== "unreachable";
+  return Response.json(
+    {
+      status: healthy ? "ok" : "degraded",
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
+      database,
+    },
+    { status: healthy ? 200 : 503 },
+  );
 }

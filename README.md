@@ -56,7 +56,24 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. No environment variables are needed yet. `DATABASE_URL` will be required once the database milestone lands; see `.env.example`.
+Open http://localhost:3000. Uploading and previewing a file works without a database.
+
+To connect the database, you need these variables in `.env.local`, which git ignores:
+
+| Name | Used for |
+| --- | --- |
+| `DATABASE_URL` | The app (pooled connection) |
+| `DATABASE_URL_UNPOOLED` | Database migrations (direct connection) |
+
+With access to the Vercel project, run:
+
+```bash
+npx vercel link
+npx vercel env pull .env.local
+npm run db:check
+```
+
+Otherwise, copy `.env.example` to `.env.local` and use any Postgres database. `db:check` prints variable names and whether the connection works, never the values. `/api/health` reports the same for a deployment.
 
 ## Tests
 
