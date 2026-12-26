@@ -1,0 +1,3727 @@
+▗ ▗   ▖ ▖  Claude Code v2.1.358
+           Opus 5.6 · Claude Pro
+ ▘▘   ▝▝   ~/Desktop/veridex
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ First inspect the existing Veridex project and its Git status. Then help me   
+  link this local project to Vercel and securely pull its environment variables 
+  into .env.local. Don't display or expose any secret values.                   
+
+⏺ I'll inspect the project first, checking env files by name only and never
+  printing values.
+
+  Did not run 3 calls (ctrl+o to expand)
+  ⎿  $ git status -sb; git remote -v | sed -E 's#//[^/@]+@#//***@#'; git log --oneline -8; echo "--- files"; git ls-files | head -100; echo "--- root"; ls -A; echo "--- env/vercel files tracked"; git ls-files | grep -E '(^|/)\.env|\.vercel' ; echo "--- ignore check"; git check-ignore -v .env.local .verc…
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ First inspect the existing Veridex project and its Git status. Then help me   
+  link this local project to Vercel and securely pull its environment variables 
+  into .env.local. Don't display or expose any secret values.                   
+
+⏺ I'll start again with smaller, read-only commands. None of them open env
+  files.
+
+  Read 2 files, ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+⏺ The repo is clean and synced with origin/main, with no Vercel link, .env.local
+  or global CLI present. Next I'll check the expected variable names and
+  whether you're logged in to Vercel. · summary
+
+  Read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+⏺ The project is ready to link, but this Mac doesn't appear to be logged in to
+  Vercel, and only you can do that step.
+
+  Please run this in the prompt:
+
+  ! npx --yes vercel@69.10.0 login
+
+  Approve the login in your browser, using the Vercel account that owns
+  veridex-green-pi.vercel.app. Don't paste any tokens here. If the command can't
+  prompt you properly from here, run it without the ! in a regular Terminal
+  window.
+
+  What I found
+  - Git: main is clean and matches origin/main.
+  - App: it's a Next.js 16.5.3 app that uses Neon Postgres, and the README lists
+    a live Vercel URL.
+  - Vercel: this folder isn't linked yet, and the Vercel CLI isn't installed.
+    npx runs it without a global install.
+  - Secrets: .env.local doesn't exist yet, so nothing will be overwritten. Git
+    ignores both .env.local and .vercel; only the .env.example template is
+    tracked.
+  - Variables needed: the README lists DATABASE_URL for the app and
+    DATABASE_URL_UNPOOLED for migrations.
+
+  Once you're logged in, tell me and I'll:
+  1. Find the existing Vercel project that matches the live URL and link to it,
+     so we don't create a duplicate.
+  2. Pull the Development variables into .env.local and make the file readable
+     only by you.
+  3. Run npm run db:check, which shows only whether each variable is set and
+     whether the database connects.
+  4. Confirm that Git still doesn't pick up any secret files.
+
+  If the database variables are only set for Production or Preview, or are
+  marked Sensitive in Vercel, the pull won't include usable values. If that
+  happens, I'll tell you which ones are missing and won't pull production
+  credentials without asking you.
+
+✻ Worked for 15s · done Thursday, 8:13 PM
+
+!  npx --yes vercel@69.10.0 login                                               
+  ⎿  >
+       Visit https://vercel.com/oauth/device?user_code=SKHW-BMFG
+
+
+     ✓ Logged in as sabaneriddhi
+
+     ! Help protect your Vercel account from unauthorized access with two-factor
+     authentication (2FA).
+       https://vercel.com/account/settings/authentication?setup=authenticator
+       The account owner must enable 2FA in a browser. Give this link to the
+     user.
+
+⏺ You're logged in. Next I'll find the project behind the live URL.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The veridex project matches the live URL exactly. I'll link to it, then list
+  only variable names and environments before pulling.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Linking worked, but the database variables aren't set for Development. I'll
+  lock down the new file and check what's in it, names only.
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ Your project is linked to Vercel, but the database credentials haven't been 
+  pulled yet. All the database variables are set for Production and Preview
+  only, and vercel env pull uses Development by default. .env.local currently
+  holds just a VERCEL_OIDC_TOKEN, a Vercel-issued token that expires.
+
+  ┌────────────────┬────────────────────────────────────────────────────────┐
+  │     Check      │                         Result                         │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Vercel link    │ riddhi-sabanes-projects/veridex, which serves your     │
+  │                │ live URL                                               │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ .env.local     │ Readable only by you                                   │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Git            │ Clean, with .env.local and .vercel both ignored        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ npm run        │ Fails because DATABASE_URL and DATABASE_URL_UNPOOLED   │
+  │ db:check       │ are missing                                            │
+  └────────────────┴────────────────────────────────────────────────────────┘
+
+  No secret values were displayed. I stopped here because DATABASE_URL is a
+  single entry shared by Production and Preview. Pulling the Preview variables
+  would therefore probably connect your laptop to the live database, and a local
+  test or migration could change real data.
+
+  Which database should local development use?
+
+  1. A separate Neon development branch (recommended). This keeps local work
+     away from live data:
+     - In the Neon console, create a branch called dev and copy its pooled and
+       direct connection strings.
+     - In Vercel, open veridex → Settings → Environment Variables. Add them as
+       DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED (direct), with only
+       Development selected.
+     - Don't paste the strings here. Tell me when they're saved, and I'll pull
+       them and rerun the database check.
+  2. The existing Preview credentials. This is quicker and reasonable if the
+     database is still empty or disposable. It also puts the other Preview
+     secrets, such as the AWS keys and Neon tokens, on your laptop. Reply "use
+     Preview" and I'll pull them.
+
+  Vercel also noted that your account doesn't have two-factor authentication.
+  It's worth turning on
+  (https://vercel.com/account/settings/authentication?setup=authenticator),
+  since the account holds these credentials.
+
+✻ Worked for 1m 41s · done Thursday, 8:16 PM
+
+※ recap: We're connecting your local Veridex project to Vercel with its environment variables; it's linked, but the database credentials aren't pulled. Next, choose which database local development uses: a separate Neon development branch (recommended) or the existing Preview credentials. (turn off recaps in /config)
+
+❯ Both development database variables are now saved in Vercel. Pull only the    
+  Development environment into .env.local, preserve file permissions, and run   
+  npm run db:check. Never print or expose credential values. Confirm Git still  
+  ignores all secret files.                                                     
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Your local project now connects to the database using the Development
+  variables from Vercel. npm run db:check passed, and no credential values were
+  printed.
+
+  ┌──────────────┬──────────────────────────────────────────────────────────┐
+  │    Check     │                          Result                          │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ Variables    │ DATABASE_URL, DATABASE_URL_UNPOOLED and                  │
+  │ pulled       │ VERCEL_OIDC_TOKEN, from Development only                 │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ Connection   │ DATABASE_URL is pooled and DATABASE_URL_UNPOOLED is      │
+  │ types        │ direct, as the README expects; both point to the same    │
+  │              │ Neon endpoint                                            │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ File         │ .env.local is still readable and writable only by you    │
+  │ permissions  │ (600)                                                    │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ Git ignore   │ .env.local and .vercel are both ignored                  │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ Git history  │ Of the env and Vercel files, only the .env.example       │
+  │              │ template has ever been committed                         │
+  ├──────────────┼──────────────────────────────────────────────────────────┤
+  │ Working tree │ Clean, with no project files changed                     │
+  └──────────────┴──────────────────────────────────────────────────────────┘
+
+  - Check the branch: I didn't compare this database with the live one, because
+    that would have meant pulling Preview or Production credentials. Before
+    running any migrations, check in the Neon console that these connection
+    strings belong to your dev branch.
+  - SSL warning: db:check also showed a warning from the pg library. Your
+    connection currently uses full certificate verification, but a future major
+    version of pg will treat the current sslmode setting less strictly. To keep
+    today's behavior, change sslmode to verify-full in both Development values
+    in Vercel, then pull again. It isn't urgent.
+
+  If the Vercel token expires, or you change a variable, refresh the file with:
+
+  npx vercel env pull .env.local
+
+✻ Cogitated for 17s · done Thursday, 8:27 PM
+
+❯ Read DATABASE_URL from my local .env.local and display only its hostname. Do  
+  not print the username, password, database name, or full connection string.   
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The hostname in DATABASE_URL is:
+
+  ep-frosty-sound-bmujfcjo-pooler.c-18.us-east-1.aws.neon.tech
+
+  To confirm it's your development database, open the dev branch in the Neon
+  console and look at its compute endpoint ID. It should be
+  ep-frosty-sound-bmujfcjo; the -pooler suffix just means it's the pooled
+  connection. If that ID appears under your main/production branch instead,
+  don't run any migrations until the Development values in Vercel are corrected.
+
+✻ Brewed for 5s · done Thursday, 8:29 PM
+
+❯ Read DATABASE_URL_UNPOOLED from .env.local and display only its hostname. Do  
+  not reveal credentials or the full connection string.                         
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The hostname in DATABASE_URL_UNPOOLED is:
+
+  ep-frosty-sound-bmujfcjo.c-18.us-east-1.aws.neon.tech
+
+  It has the same endpoint ID as DATABASE_URL, ep-frosty-sound-bmujfcjo, without
+  the -pooler suffix. That's what you'd expect for the direct connection, so
+  both variables point to the same Neon branch.
+
+  This doesn't show which branch that is, so still check that the endpoint ID
+  appears under dev in the Neon console before running migrations.
+
+✻ Churned for 5s · done Thursday, 8:31 PM
+
+❯ Both Neon development connection endpoints are verified. Now implement the    
+  database schema for property records, CSV imports, detected issues, human     
+  review decisions and audit logs. Use safe migrations, preserve original data, 
+  add tests, and never modify production.                                       
+
+⏺ I'll read the existing engine, database client, docs and tests first so the
+  schema fits what the app already produces.
+
+  Read 2 files, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ The preview drops each row's original cells, so the schema has to store the
+  uploaded file and raw rows itself. I'm writing plain SQL migrations with a
+  runner that needs an explicit target database, and tests will run on an
+  in-memory Postgres. · summary
+
+  Did not run 1 call (ctrl+o to expand)
+  ⎿  $ npm install --save-dev @electric-sql/pglite 2>&1 | tail -5; mkdir -p db/migrations; git diff --stat; node -e 'console.log(require("./package.json").devDependencies["@electric-sql/pglite"])'
+  ⎿  Interrupted · What should Claude do instead?
+∷ Interrupted · What should Claude do instead?
+
+❯ Both Neon development connection endpoints are verified. Now implement the    
+  database schema for property records, CSV imports, detected issues, human     
+  review decisions and audit logs. Use safe migrations, preserve original data, 
+  add tests, and never modify production.                                       
+
+⏺ I'll use the project's existing pg package for the migrations and a throwaway
+  local Postgres for the schema tests, which refuse non-local hosts so Neon
+  stays untouched. I'm writing the files first, with no database connection yet.
+  · summary
+
+⏺ Write(db/migrations/0001_initial_schema.sql)
+  ⎿  Wrote 167 lines to db/migrations/0001_initial_schema.sql
+       1 -- Imports, original rows, property records, detected issues, re
+         view decisions and the audit log.
+       2 -- What arrived, what was detected and what people decided are a
+         ppend-only. Only property_records changes,
+       3 -- and every change to it is logged with who made it.
+       4 -- The runner wraps each migration in a transaction, so do not a
+         dd BEGIN or COMMIT here.
+       5 
+       6 -- One uploaded file, kept byte for byte so any result can be tr
+         aced back or recomputed.
+     … +161 lines (ctrl+o to expand)
+
+⏺ Write(src/db/migrations.mjs)
+  ⎿  Wrote 107 lines to src/db/migrations.mjs
+      1 // Applies db/migrations in order. Forward only: to undo somethin
+        g, add a new migration.
+      2 import { createHash } from "node:crypto";
+      3 import { readdirSync, readFileSync } from "node:fs";
+      4 import { join } from "node:path";
+      5 
+      6 const LOCK = 7_304_118; // Any fixed number, so that two runs can
+        not overlap.
+      7 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      8 
+     … +99 lines (ctrl+o to expand)
+
+⏺ Write(scripts/migrate.mjs)
+  ⎿  Wrote 39 lines to scripts/migrate.mjs
+       1 // npm run db:status                          shows what is pend
+         ing and changes nothing
+       2 // npm run db:migrate -- --target <endpoint>  applies it, only i
+         f <endpoint> is the database configured
+       3 import { fileURLToPath } from "node:url";
+       4 import { parseArgs } from "node:util";
+       5 import pg from "pg";
+       6 import { assertSafeTarget, migrate, pendingMigrations, readMigra
+         tions } from "../src/db/migrations.mjs";
+       7 
+     … +32 lines (ctrl+o to expand)
+
+⏺ Write(src/db/migrations.test.ts)
+  ⎿  Wrote 50 lines to src/db/migrations.test.ts
+       1 import { describe, expect, it } from "vitest";
+       2 import { assertSafeTarget, isLocal, readMigrations } from "./mig
+         rations.mjs";
+       3 
+       4 const DIRECT = "postgresql://user:hunter2@ep-dev-123.us-east-1.a
+         ws.neon.tech/secret_db";
+       5 
+       6 describe("migration safety", () => {
+       7   const message = (url: string | undefined, target?: string, env
+          = {}) => {
+     … +43 lines (ctrl+o to expand)
+
+⏺ Write(src/db/schema.test.ts)
+  ⎿  Wrote 266 lines to src/db/schema.test.ts
+       1 import { createHash, randomUUID } from "node:crypto";
+       2 import { readFileSync } from "node:fs";
+       3 import Papa from "papaparse";
+       4 import { Client } from "pg";
+       5 import { afterAll, afterEach, beforeAll, beforeEach, describe, e
+         xpect, it } from "vitest";
+       6 import { analyzeCsv } from "@/engine/analyze";
+       7 import { FIELDS, type CleanRecord } from "@/engine/types";
+       8 import { isLocal, migrate, pendingMigrations, readMigrations } f
+         rom "./migrations.mjs";
+     … +258 lines (ctrl+o to expand)
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ Types, lint, and the 120 runnable tests pass, but the 13 database tests were
+  skipped since Docker isn't running. I'm starting Docker to run them against a
+  local Postgres before touching Neon. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The one failure was my test's fault, not the schema: it reused an
+  already-superseded decision, so the "only once" rule fired before "same
+  issue." I'm fixing that test next, then running the independent checks and a
+  read-only look at the Neon dev database. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The dev database already holds a Veridex schema with its own migrations table,
+  and none of it comes from this repo. I'm leaving it untouched and will
+  inspect its structure and row counts read-only, then check whether its source
+  lives on another branch. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ That explains it: origin/main on GitHub has moved on to 66eb0cb, while this
+  copy is still at 35edf47. I'll fetch, which doesn't touch your files, and see
+  what was added.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ This exact feature was already committed and pushed from your account at 8:08
+  PM. I'll read it in full before deciding what to do with mine.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ Your pushed commit covers what you asked for and matches the dev schema. I'm
+  testing that version in a scratch copy, then checking the public health page
+  to see if it's live in production. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I stopped before applying anything to Neon: this schema already exists. Commit
+  66eb0cb, "Add database schema with protected originals and audit history",
+  was pushed from your account at 8:08 PM. This folder is one commit behind, so
+  I built a second version without realising. I should have fetched from GitHub
+  first.
+
+  Where things stand
+  - Pushed version: it covers all five things you asked for, plus homes and
+    import rollback. All 138 of its tests pass, including the database tests on
+    a throwaway local Postgres.
+  - Production: the live site reports commit 66eb0cb and schema 0001_initial, so
+    that migration has already run there. I didn't change production.
+  - Dev database: it has the same tables, all empty. I only read from it.
+  - My version: it's uncommitted in this folder. After I fixed one test, all its
+    tests passed too, but its tables conflict with the existing ones, so it
+    shouldn't be applied.
+
+  Two problems to fix
+  1. Production migrates automatically. The pushed vercel-build script runs new
+     migrations on every production deployment, which conflicts with your "never
+     modify production" rule.
+  2. Dev has no migration history. The tables exist, but schema_migrations is
+     empty, probably because the Neon branch was created as schema-only. npm run
+     db:migrate would try to create the tables again and fail, without changing
+     anything.
+
+  What I recommend
+  1. Move my version out of the project as a backup, then update this folder to
+     66eb0cb.
+  2. Remove migrations from the production build, and carry over my safety
+     check, which makes you name the target database before a migration runs.
+  3. Record 0001_initial as already applied in dev, after confirming its schema
+     matches the file.
+
+  Should I go ahead with all three? Step 2 means you'd run production migrations
+  yourself, as a deliberate step. If you'd rather keep them automatic, I'll do
+  only steps 1 and 3. I won't commit or push without asking.
+
+  Docker Desktop is still open from my tests, so you can quit it. The test
+  database is already gone.
+
+✻ Cogitated for 2m 34s · done Thursday, 8:37 PM
+
+❯ Go ahead with all three. Preserve a backup before updating to 66eb0cb, keep   
+  production migrations manual, and only mark 0001_initial as applied after     
+  verifying the existing dev schema matches it exactly. Don't modify production 
+  or commit/push anything without showing me the changes first.                 
+
+⏺ I'll do the backup and update, and at the same time compare dev with
+  0001_initial. For that comparison I'll build the migration on a throwaway
+  Postgres 18, the same major version as dev, then compare full schema dumps.
+  Dev is only read.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Dev's schema matches 0001_initial exactly and the backup is verified at
+  66eb0cb, so I'll record the migration in dev, switch production to manual
+  migrations, and confirm the Vercel command for a manual run. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Everything passes. Last, I'll stop the test database, check that Vercel's own
+  settings don't run migrations, and collect the diff for you.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All three steps are done. Nothing is committed or pushed, and I didn't change
+  production.
+
+  1. Backup and update: my earlier version is saved in
+     /Users/riddhi/Desktop/veridex-schema-backup-2026-12-24, and I checked the
+     copies before removing the originals. This folder is now at 66eb0cb.
+  2. Dev database: I compared full schema dumps of dev and a fresh database
+     built from 0001_initial, and they were identical. I then recorded
+     0001_initial as applied. That one history row is the only change I made in
+     dev, and db:migrate now reports it's up to date.
+  3. Manual migrations: deployments will no longer run migrations once this
+     change is pushed. You run them yourself and have to name the database:
+  npm run db:migrate -- --target ep-frosty-sound-bmujfcjo
+     I tried it on dev with no target and with a wrong one, and it refused both
+     times.
+
+  All 142 tests pass, including the database tests on a throwaway local
+  Postgres. Lint, type checks and the build pass too.
+
+  Changes for you to review
+
+  ┌───────────────────────┬──────────────────────────────────────────────────┐
+  │         File          │                      Change                      │
+  ├───────────────────────┼──────────────────────────────────────────────────┤
+  │ package.json          │ Removes the vercel-build script that ran         │
+  │                       │ migrations on deploy                             │
+  ├───────────────────────┼──────────────────────────────────────────────────┤
+  │ scripts/migrate.mjs   │ Requires --target; refuses automated builds and  │
+  │                       │ the pooled connection                            │
+  ├───────────────────────┼──────────────────────────────────────────────────┤
+  │ src/db/schema.test.ts │ Adds 4 tests, including one that fails if a      │
+  │                       │ build script runs migrations again               │
+  ├───────────────────────┼──────────────────────────────────────────────────┤
+  │ README.md             │ Explains how to run migrations by hand           │
+  ├───────────────────────┼──────────────────────────────────────────────────┤
+  │ docs/DECISION_LOG.md  │ Rewrites decision 14 to say migrations are       │
+  │                       │ manual, and why                                  │
+  └───────────────────────┴──────────────────────────────────────────────────┘
+
+  Run git diff to see every line. The migration file itself is unchanged.
+
+  Before you push
+  - Until this is pushed, GitHub still has the automatic version. Don't push a
+    new migration file before this change.
+  - Pushing to main triggers a production deployment. This one won't touch the
+    database, and production already has 0001_initial.
+  - Future migrations need to reach production before the code that uses them.
+    --target stops you hitting the wrong database by accident, but it will
+    accept production if you name it.
+
+  If the diff looks right, should I commit it as "Run migrations by hand, never
+  on deploy" and push it to main?
+
+✻ Baked for 1m 24s · done Thursday, 8:39 PM
+
+❯ Review the complete git diff file by file. Check for unintended changes,      
+  security issues, migration risks and anything that could affect the live app. 
+  Don't modify, commit or push anything. Give me a concise review summary.      
+
+⏺ I'll read the full diff, including the tests I haven't shown you yet, and
+  check a few specific risks. None of this changes files or connects to a
+  database.
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ The diff is safe to commit: I found no blocking problems. There is one small
+  bug in an error message, which I'd fix first. I changed nothing during this
+  review.
+
+  ┌───────────────────────┬────────────┬────────────────────────────────────┐
+  │         File          │  Verdict   │               Notes                │
+  ├───────────────────────┼────────────┼────────────────────────────────────┤
+  │                       │            │ Only removes vercel-build. Vercel  │
+  │ package.json          │ Good       │ will use the normal next build     │
+  │                       │            │ instead.                           │
+  ├───────────────────────┼────────────┼────────────────────────────────────┤
+  │                       │ Good, one  │ The new checks run before any      │
+  │ scripts/migrate.mjs   │ minor bug  │ connection. The code that applies  │
+  │                       │            │ migrations is unchanged.           │
+  ├───────────────────────┼────────────┼────────────────────────────────────┤
+  │                       │            │ Only adds tests. hunter2 is a fake │
+  │ src/db/schema.test.ts │ Good       │  password, used to prove           │
+  │                       │            │ credentials never appear in        │
+  │                       │            │ errors.                            │
+  ├───────────────────────┼────────────┼────────────────────────────────────┤
+  │ README.md             │ Good, two  │ See findings 2 and 3.              │
+  │                       │ small gaps │                                    │
+  ├───────────────────────┼────────────┼────────────────────────────────────┤
+  │ docs/DECISION_LOG.md  │ Good       │ Decision 14 matches the new        │
+  │                       │            │ behavior.                          │
+  └───────────────────────┴────────────┴────────────────────────────────────┘
+
+  Checks
+  - Unintended changes: none. Only these five files changed, nothing is staged,
+    and GitHub's main is still at 66eb0cb.
+  - Security: I found no credentials, real database hostnames or email addresses
+    in the added lines.
+  - Live app: no app code, dependencies or migration files changed. The site is
+    healthy at 66eb0cb with schema 0001_initial. Pushing will redeploy it
+    without touching the database.
+
+  Findings, all low severity
+  1. Misleading error: a mistyped option such as --taget reports "could not
+     connect", though it never tried to. It fails safely, but could send you
+     looking for a connection problem.
+  2. Production steps missing: the README says to migrate production before
+     deploying, but not how to do it without copying a password.
+  3. Outdated wording: the README still says Postgres on Neon is "planned". That
+     line was there before this diff.
+
+  Remaining migration risks
+  - --target confirms you named the connected database, but doesn't know which
+    one is production. If you name production, it will run.
+  - Nothing warns you if code is deployed before its migration. /api/health
+    shows the live schema version, so check it before each release that needs
+    one.
+
+  I suggest fixing 1 and 3 now, and 2 before your next migration. Do you want me
+  to fix 1 and 3 and show you the updated diff, or commit it as it is?
+
+✻ Sautéed for 19s · done Thursday, 8:40 PM
+
+❯ Fix the misleading migration argument error and update the outdated           
+  Neon/Postgres wording in the README. Also review the production migration     
+  instructions for clarity, without introducing credential exposure. Run all    
+  tests, lint, type checks and build, then show me the updated diff. Don't      
+  commit or push yet.                                                           
+
+⏺ While in that code I noticed a related leak: if someone pasted a whole
+  connection string after --target, the refusal message would print it back,
+  password included. I'll fix that with the argument error, then check the
+  production command's behaviour using only the Development environment.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The typecheck result was cut off in that output, so I'll confirm it rather
+  than assume.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Both fixes are in, and I rewrote the production migration instructions.
+  Nothing is committed or pushed, and I didn't connect to production.
+
+  What changed since your last review
+  - Argument error (scripts/migrate.mjs): a mistyped option now says "the
+    options were not understood" and shows the correct command.
+  - Possible password leak (same file): if someone pasted a full connection
+    string into the command, the error would have printed it back, password
+    included. Errors no longer repeat what was typed.
+  - Tests (src/db/schema.test.ts): 3 new tests cover mistyped options and pasted
+    connection strings.
+  - README wording: it now says the app uses "a Postgres database on Neon".
+  - README production steps: migrate dev first, check which database production
+    points to, apply the migration by naming it, confirm it on /api/health, then
+    push the code.
+
+  How the production steps protect credentials
+  - vercel env run passes the credentials straight to that one command, so
+    nobody has to copy, paste or save them.
+  - The README warns against using vercel env pull for production, because it
+    would point your local setup at the live database.
+
+  I tested this command with the Development settings only, and it worked. I
+  haven't run it with -e production, so when you first need it, start with step
+  2, which only shows the endpoint ID and stops.
+
+  ┌────────────────────┬────────────────────────────────────────────────────┐
+  │       Check        │                       Result                       │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ Tests              │ 145 passed, including the database tests on a      │
+  │                    │ throwaway local Postgres                           │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ Lint, type checks, │ Passed                                             │
+  │  build             │                                                    │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ Files changed      │ The same five as before; no app code, dependencies │
+  │                    │  or migration files                                │
+  └────────────────────┴────────────────────────────────────────────────────┘
+
+  The full updated diff is in the output above, or run git diff to see it again.
+
+  If you're happy with it, should I commit it as "Run migrations by hand, never
+  on deploy" and push to main? That will redeploy the live site without changing
+  its database.
+
+✻ Cooked for 47s · done Thursday, 8:42 PM
+
+❯ The changes look good. Commit them as "Run migrations by hand, never on       
+  deploy" and push to main. Verify the GitHub push, Vercel deployment, and live 
+  health endpoint afterward. Confirm that production database migrations were   
+  not executed.                                                                 
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ The push and deployment are confirmed. The one "up to date" match in the build
+  log looks like npm's install message, so I'll check which build command ran,
+  and wait for GitHub's CI to finish.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The change is committed, pushed and live, and the deployment didn't run any 
+  production database migrations.
+
+  Check: GitHub push
+  Result: main is at 8690e9a, "Run migrations by hand, never on deploy", and
+    matches your local copy
+  ────────────────────────────────────────
+  Check: GitHub CI
+  Result: Passed: lint, type checks, tests (including the database tests) and
+    build
+  ────────────────────────────────────────
+  Check: Vercel deployment
+  Result: Ready in production, built from 8690e9a
+  ────────────────────────────────────────
+  Check: Live health endpoint (https://veridex-green-pi.vercel.app/api/health)
+  Result: Status ok, commit 8690e9a, database ok
+
+  How I confirmed no migrations ran
+  - The Vercel build log shows it ran only npm run build, which is just next 
+    build. The old migration step is gone, and the log has no migration output.
+  - The live schema is still 0001_initial, the same as before the deployment.
+  - This commit contains no migration files, and I never ran the migration
+    command against production.
+
+  I checked this through the build log and the health endpoint, not by
+  connecting to the production database.
+
+  From here on
+  - Any new migration has to be applied to production by hand, before you push
+    the code that needs it. The steps are in the README under "Running
+    migrations".
+  - My earlier schema version is still in
+    /Users/riddhi/Desktop/veridex-schema-backup-2026-12-24. The project doesn't
+    use it, so you can delete it whenever you like.
+  - Docker Desktop may still be open from the tests, and you can quit it.
+
+  The next unchecked item in your README is saving imports to the database, with
+  one trusted record per home.
+
+✻ Crunched for 1m 17s · done Thursday, 8:44 PM
+
+❯ Implement persistent CSV imports using the existing database schema. Save     
+  uploaded records, preserve original values and link records to their import.  
+  Connect it to the existing UI, test the full flow and commit/push once        
+  everything passes.                                                            
+
+⏺ I'll start with the current UI and upload code, plus the Next.js guides this
+  project requires reading first.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Save import will send the previewed file to the server, which re-runs the
+  analysis and writes everything in one transaction, with the saved import
+  opening from the database. I'm reading the Next.js guides and checking options
+  for a real browser test next. · summary
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+⏺ I have what I need. I'll write the save and load code, the endpoint, the UI
+  and the tests.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+∷ This session is on auto, which now autocompacts near 400k tokens 
+  instead of 1m to lower the cost of long sessions. To opt out, run 
+  /autocompact 1m.
+
+⏺ The existing rules engine changed Cañon City to "Canon City" when saving, so
+  I'm keeping the original spelling and leaving that engine alone for now. I'll
+  drop the ZIP from my test so it only checks the encoding, then build and test
+  the real UI in Chrome. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The full flow works in a real browser. I'm checking the screenshots and
+  repeating the flow against your Neon dev database, then updating the docs. 
+  · summary
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ It works on Neon dev and the layouts look right on desktop and phone. I'm
+  committing and pushing the docs-only change next, then checking the live site
+  read-only. · summary
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ CSV imports can now be saved, and the feature is live at
+  https://veridex-green-pi.vercel.app (commit feca283). It uses the existing
+  schema, so there was no migration.
+
+  How it works
+  1. Upload a file and check the preview, as before. Nothing is saved yet.
+  2. Enter your name and choose Save import. The server analyzes the file again
+     itself, then saves everything or nothing.
+  3. The saved import opens at its own link, read from the database.
+
+  What gets saved
+  - Originals: the exact uploaded file and every cell of every row, including
+    unrecognized columns and misaligned rows.
+  - Links: each cleaned record is tied to its original row, and each row to its
+    import. The same address in different files is linked to the same home.
+  - Duplicates: saving the same file again takes you to the existing import.
+
+  Testing
+
+  ┌────────────────┬────────────────────────────────────────────────────────┐
+  │     Check      │                         Result                         │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Automated      │ All 156 passed, 11 of them new; GitHub CI passed too   │
+  │ tests          │                                                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Full flow in   │ Passed on a throwaway local database and on Neon dev:  │
+  │ Chrome         │ upload, save, reload, duplicate                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Live site      │ Healthy; preview, error messages and unknown links     │
+  │                │ respond correctly                                      │
+  └────────────────┴────────────────────────────────────────────────────────┘
+
+  I didn't save a test import in production, because saved data can't be
+  deleted. The first real save there will be yours. Neon dev now holds one
+  sample import, saved by "Test Person".
+
+  Before you share the site
+  - Anyone can save to your production database. There are no accounts or
+    limits, and names aren't checked. I'd add sign-in or a shared passcode
+    before wider use.
+  - Saved imports open by link only. I left out a public list because it would
+    show everyone's files to any visitor. If you lose a link, uploading the same
+    file finds it again.
+
+  I also found an older bug in the cleaning rules: "Cañon City" with a ZIP is
+  "corrected" to "Canon City", because the ZIP list has no accents. The original
+  is kept, and I haven't changed the rule.
+
+  Do you want me to add a passcode next, or move on to the next README item, one
+  trusted record per home?
+
+✻ Cooked for 5m 14s · done Thursday, 8:51 PM
+
+❯ Implement one trusted record per home. Resolve duplicate property records,    
+  identify conflicting values, and select trusted values using clear rules.     
+  Preserve all original records and send uncertain conflicts to human review.   
+  Connect it to the existing UI, test and commit/push.                          
+
+⏺ Before choosing rules, I want evidence. I'll check how duplicate records in
+  the sample file actually disagree, field by field and source by source. The
+  answer key is only used to judge candidate rules, never as an input to them.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Duplicate records are treated as real conflicts when their physical details
+  disagree, and for price the County Records figure is the outlier, though one
+  tie needs a person to confirm. I'll put these rules into one shared module and
+  add conflicts between files to the review queue on save. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Existing tests still pass with the shared rules in place. Now I'll test the
+  rules themselves, including checking every trusted value against the answer
+  key, and conflicts between files.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The two failures came from my test data, since the engine already normalizes
+  "MLS" to "Mls". I'm switching to a different source name, then updating the
+  docs, building, and running the browser flow with a second file that disputes
+  a price. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ All green. I'll check the screens, and in the same step test the new save path
+  on Neon dev's pooled connection.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ Everything works on Neon dev, and the screens are clear. Committing, pushing
+  and verifying live, again without saving anything in production.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ Veridex now shows one trusted record per home, live at
+  https://veridex-green-pi.vercel.app (commit 3f460f7). In the sample file, 187
+  records become 120 homes: 68 are fully trusted and 52 need a decision, mostly
+  because a value is missing or not believable.
+
+  How a value is chosen
+
+  ┌─────────────────────────┬───────────────────────────────────────────────┐
+  │  What the records say   │                    Result                     │
+  ├─────────────────────────┼───────────────────────────────────────────────┤
+  │ All records that list   │ Trusted                                       │
+  │ it agree                │                                               │
+  ├─────────────────────────┼───────────────────────────────────────────────┤
+  │ Prices disagree         │ A person decides; the better-supported price  │
+  │                         │ is shown as a hint                            │
+  ├─────────────────────────┼───────────────────────────────────────────────┤
+  │ Physical details        │ A person decides, because they may be         │
+  │ disagree                │ separate units                                │
+  ├─────────────────────────┼───────────────────────────────────────────────┤
+  │ Status, dates or        │ The most recent listing wins; a person        │
+  │ estimates differ        │ decides if that isn't clear                   │
+  ├─────────────────────────┼───────────────────────────────────────────────┤
+  │ The address itself is   │ A person decides                              │
+  │ in doubt                │                                               │
+  └─────────────────────────┴───────────────────────────────────────────────┘
+
+  How it works
+  - In the UI: a new "One record per home" section appears on both previews and
+    saved imports. Open a home to see each value, the reason for it and which
+    sources disagree.
+  - Originals: no original record is changed. The trusted record is worked out
+    each time it's shown, so rolling back an import also removes its effect.
+  - Across files: saved files that list the same home are combined. If a new
+    file contradicts an earlier one, the conflict goes into the review queue.
+
+  Testing
+  - All 175 tests pass, 19 of them new, and so does GitHub CI.
+  - No trusted value contradicts the clean answer file, wherever the two can be
+    compared.
+  - The full flow passed in Chrome on a local database. I also saved a
+    conflicting file to Neon dev, which now has a second small test import.
+  - On the live site I checked only the preview, so nothing was saved to
+    production. No migration was needed or run.
+
+  What to know
+  - People can't record decisions yet. Conflicts are flagged and queued, but
+    there's no button to resolve them. That's the next README milestone.
+  - Open access matters more now. Anyone can save a file, so a false one could
+    put a home's values in doubt for everyone.
+  - Corrected files look like conflicts. If you fix a CSV and save it again, its
+    changes are flagged against the first version until that one is rolled
+    back. There's no rollback button yet.
+
+  I'd build the review screen next, so people can settle these 52 homes, and add
+  a passcode before you share the link widely. Should I start with the review
+  screen?
+
+✻ Brewed for 6m 7s · done Thursday, 8:58 PM
+
+❯ Build the human review screen. Show conflicting property values side by side, 
+  explain why they're flagged, and let users approve or reject suggested        
+  values. Save decisions and audit history in the database. Test the full       
+  workflow and commit/push when successful.                                     
+
+⏺ The schema already has what this needs: decision types (approve, edit, reject,
+  reopen), and triggers that write the audit trail. No migration.
+
+  How it will work:
+  - One question per home and field. A price disputed by four records is
+    answered once, and the answer is saved against every flagged record.
+  - Answers feed the trusted record, and come back up for review only if a later
+    file brings a value nobody has seen.
+  - Stale screens can't overwrite each other. If someone else answers first, the
+    second save is refused.
+  - Reopen is included, because decisions can't be deleted.
+
+  I'll start with the engine and database side.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Engine and API compile, and existing tests pass. Now the review screen.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Types and lint are clean. Next, tests for the rules, the endpoint and the
+  database, including one that answers every question in the sample file and
+  expects an empty queue.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All 209 pass, including answering every question in the sample file. Now docs,
+  a production build, and the real workflow in Chrome.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The workflow holds up, including a second reviewer being refused. I'll check
+  the screens, and run one decision on Neon dev using the conflicting test
+  import from last time.
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ The screens read well. One wording fix ("left unknown baths for" becomes "left
+  baths unknown for"), then I'll recheck, commit, push and verify live without
+  saving anything there.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ The review screen is live at https://veridex-green-pi.vercel.app (commit
+  f8789bb). Save a file, then choose Review on the saved import. The sample file
+  gives 62 questions: 3 where records disagree and 59 with missing or doubtful
+  values.
+
+  What reviewers see
+  - Each question: why it was flagged, the values side by side with their
+    sources, and what every record says. The best-supported value is marked
+    "Suggested".
+  - Their choices: approve a value, enter another, or leave it unknown, with an
+    optional note. Impossible values, such as a ZIP from another state, are
+    refused.
+  - After deciding: the trusted record updates straight away. Any decision can
+    be reopened, and the history shows every step.
+
+  How decisions are saved
+  - One answer settles the question for the whole home and is recorded against
+    each flagged record. The original records never change.
+  - The database writes the audit history itself, with who, when, the old and
+    new values, and the note.
+  - If two people answer the same question, the second is refused and sees the
+    latest version.
+  - A settled question comes back only if a later file brings a value nobody has
+    seen.
+
+  Testing
+  - All 209 tests pass (34 new), and so does GitHub CI. One test answers every
+    question in the sample file and ends with an empty queue.
+  - The full workflow passed in Chrome on a local database, and I saved one
+    approval on Neon dev.
+  - On the live site I checked the preview, the error responses and that the new
+    version is running. I saved nothing to production, and no migration was
+    needed.
+
+  What to know
+  - The sample now shows 55 homes needing a decision, not 52. Homes with an
+    unanswered question about a future listing date now count too.
+  - Anyone with an import's link can make decisions, under any name, and they
+    apply to that home in every import. A passcode matters more now.
+  - Addresses can only be confirmed. To change one or merge two homes, correct
+    the file and import it again.
+
+  I recommend adding the passcode next, then import rollback and export from
+  your README list. Should I start with the passcode?
+
+✻ Sautéed for 7m 23s · done Thursday, 9:06 PM
+
+❯ Add secure passcode protection to Veridex. Protect CSV saving, review         
+  decisions and other write actions while keeping the public demo accessible in 
+  read-only mode. Store the passcode securely as an environment variable,       
+  never in code. Add tests and deploy after verification.                       
+
+⏺ This needs care in a few places, so here's the design:
+
+  - Fails closed: if the passcode isn't set, saving is off. It's never open by
+    accident.
+  - Session: the correct passcode gives a signed, 12-hour cookie that page
+    scripts can't read. Changing the passcode ends every session.
+  - Public: previews, saved import links and the review page stay readable. Only
+    writes are locked.
+  - Vercel previews: they share the production database, so I'll leave the
+    passcode unset there, which keeps their writes off.
+
+  First, the Next.js guidance and the options for storing the variable.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Vercel can store it encrypted while still letting you, the account owner,
+  reveal it. That matters because I'll generate a random passcode without ever
+  displaying it. Now the code and tests.
+
+  Ran 1 shell command (ctrl+o to expand)
+  ⎿  Referenced file scripts/migrate.mjs
+  ⎿  Referenced file src/db/schema.test.ts
+  ⎿  Referenced file scripts/check-db.mjs
+  ⎿  Referenced file package.json
+  ⎿  Referenced file .gitignore
+
+⏺ All 223 pass. One test checks every write route, including future ones, so a
+  new endpoint can't skip the passcode unnoticed. Next: docs, a build, and the
+  locked and unlocked flows in Chrome.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Locked and unlocked modes both work, and the passcode never reaches browser
+  code. A quick look at the screens before deploying.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ Both screens are clear, so I'm setting separate random Vercel passcodes for
+  Production and Development without showing them, then pushing and checking
+  live with writes that store nothing. · summary
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ That stopped safely before changing anything: zsh treated my shortcut as a
+  single command name. I'll use a function instead.
+
+  Pushed to main (ctrl+o to expand)
+⏺ The forged cookie got a 422 instead of a 401, so it passed the passcode check,
+  and the first session check returned a 404. I'm not assuming the rollout
+  explains that for a security check, so I'll test it repeatedly now. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Passcode protection is live at https://veridex-green-pi.vercel.app (commit
+  ebbed09). Anyone can still check files and read saved imports, but saving and 
+  every review decision now need the passcode.
+
+  Get your passcode: I generated a random one and never displayed it. In Vercel,
+  open veridex → Settings → Environment Variables and reveal VERIDEX_PASSCODE
+  for Production. To use your own, replace it there with at least 16 characters
+  and redeploy, which signs everyone out.
+
+  How it works
+  - Unlocking: the right passcode unlocks that browser for 12 hours, using a
+    signed cookie that page scripts can't read. Lock again ends it early.
+  - Missing passcode: if it's not set or is too short, the site becomes
+    read-only.
+  - Wrong guesses: ten from one address trigger a ten-minute wait.
+  - Where it's stored: only in Vercel, plus a separate development passcode in
+    your git-ignored .env.local. It isn't in the code, the commit or anything
+    sent to the browser.
+  - Preview deployments: they have no passcode, so they can't write to the live
+    database they share.
+
+  Testing
+  - All 223 tests pass (14 new), and so does GitHub CI. One test fails if anyone
+    adds a write route without the passcode check.
+  - The locked and unlocked flows passed in Chrome on a local database.
+  - On the live site, the real passcode unlocks and a wrong one is refused. I
+    saved no data to production, and no migration was needed.
+
+  One result I double-checked: just after deployment, a forged cookie got past
+  the passcode check once. That request most likely reached the previous version
+  during the switchover. I then sent 112 write requests with missing or forged
+  cookies, and all were refused. The older deployments I checked redirect
+  outside visitors instead of accepting a save.
+
+  What to know
+  - Everyone shares one passcode, so the names on imports and decisions are
+    still taken on trust.
+  - Saving was open to anyone until this deployment. I haven't checked whether
+    someone else saved a file in production before then.
+
+  Next on your README list is export and import rollback. Should I start with
+  rollback? It would let you undo a bad or outdated file.
+
+✻ Sautéed for 4m 52s · done Thursday, 9:12 PM
+
+※ recap: Veridex cleans messy property data into trusted records; passcode protection for saving and review decisions is now live at https://veridex-green-pi.vercel.app. Next, decide whether I should start on import rollback, listed with export in README.md. (turn off recaps in /config)
+
+❯ \resume                                                                       
+
+⏺ It looks like you meant /resume, Claude Code's command for reopening an
+  earlier conversation. With a backslash it reached me as an ordinary message,
+  so nothing ran. Type /resume with a forward slash to pick a past session.
+
+  If you meant "carry on with Veridex", there's nothing half-finished: the
+  passcode work is committed, pushed and live at ebbed09.
+
+  The next step I suggested is import rollback: a passcode-protected button on a
+  saved import that asks for your name and a reason. It would take that file's
+  values out of the trusted records without deleting anything, and add the
+  rollback to the audit history. The database already supports this, so I don't
+  expect a migration.
+
+  Reply "start rollback" and I'll build it, test it, and commit and push once
+  everything passes. If you'd rather have export first, say "start export".
+
+✻ Baked for 6s · done 2:36 PM
+
+❯ start rollback                                                                
+
+⏺ Starting rollback. One thing to handle beyond the button: suppose file A says
+  $200,000, and B and C both say $180,000. Only B gets flagged, because C
+  repeats a value already in question. Rolling back B would leave A and C
+  disagreeing with no question for anyone to answer. So rollback will recheck
+  the affected homes and raise any question that's now missing.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Compiles and passes. Now the database tests, including the A/B/C case, plus a
+  browser run of the whole flow.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Two tests fail for clear reasons: 61 became 60, which I suspect is a
+  time-dependent test since some listings may have stopped counting as "future"
+  overnight, and a question has a redundant reason in it, which is worth fixing
+  in the product. I'll confirm the first in the data next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Date cause confirmed (row 90 is dated today), and all 232 tests pass. Next,
+  the screens, and a rollback on Neon dev of the small conflicting test file I
+  saved there earlier.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ Rollback works on Neon dev as well. The screenshots show clumsy wording for
+  small files ("1 records describe 1 homes"), so I'll fix that too, then
+  recheck, push and verify live.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ Import rollback is live at https://veridex-green-pi.vercel.app (commit
+  6b03c39). Open a saved import and choose Roll back this import. It needs the
+  passcode, a name and a reason.
+
+  What happens
+  - The file stops counting toward every home's trusted record, straight away.
+  - Nothing is deleted. The file, its records and its decisions stay readable
+    under a notice showing who rolled it back, when and why. The audit history
+    records it too.
+  - It can't be undone, but you can import the same file again.
+
+  Other imports are kept consistent
+  - If a kept file was flagged only because it disagreed with the rolled-back
+    one, that flag is cleared.
+  - If two remaining files still disagree and the question belonged to the
+    rolled-back file, a new question is raised so the conflict doesn't get lost.
+
+  Testing
+  - All 232 tests pass (9 new), and so does GitHub CI.
+  - The full flow passed in Chrome on a local database. On Neon dev, I rolled
+    back the small test file I'd saved there.
+  - On the live site, rollback without the passcode is refused, as are saves and
+    decisions with forged cookies. I changed no production data, and no
+    migration was needed.
+
+  Also fixed
+  - One of my older tests depended on the date and would have failed from today,
+    because a listing dated December 25 is no longer "in the future". For the
+    same reason, the sample now shows 54 homes needing a decision instead of 55.
+  - Small files no longer say "1 records describe 1 homes".
+
+  What to know: decisions belong to the import where the question was flagged.
+  Rolling that import back can reopen a question in another file.
+
+  Your build window closes today at 7:23 PM Eastern. Still unchecked in your
+  README are export, the results screen with quality by source, and the mobile
+  and unseen-data tests. The video walkthrough and the AI log's conversation
+  link are also missing, and only you can add those. I'd do export next because
+  it's small and gives people a clean file to use. Should I start on it?
+
+✻ Cooked for 4m 42s · done 2:41 PM
+
+❯ Build CSV export for trusted property records, including approved corrections 
+  and excluding rolled-back imports. Include clear column headers and preserve  
+  data accuracy. Add tests, verify the download in the browser, then commit,    
+  push and deploy.                                                              
+
+⏺ I'll export from each saved import's page, so the public site still doesn't
+  expose a list of everyone's files. Two choices:
+
+  - Trusted homes only (the default): every value is settled.
+  - All homes: undecided values are left blank and named in their own column, so
+    a doubtful value never looks like a fact.
+
+  Other rolled-back files are already left out of the trusted values, and a
+  rolled-back import itself won't export.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All 244 tests pass, including one that reads the exported file back in and
+  gets identical values. Next, a production build and a real download in Chrome,
+  compared with what the page shows.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The downloads match the page. A quick look at both layouts, then I'll push.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ Layout and diff both look right. Committing, pushing and checking the live
+  site.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ CSV export is live at https://veridex-green-pi.vercel.app (commit 8a0ac1f). I
+  tested real downloads in Chrome on a local copy, but not on the live site,
+  because that would have meant saving a file to production.
+
+  Two downloads on each saved import
+  - Trusted homes: only homes where every question is settled. The sample file
+    gives 66.
+  - All homes: all 120, with undecided values left blank and named in a "Still
+    to decide" column.
+
+  What's in the file
+  - There is one row per home, with headers such as "Price", "Square footage"
+    and "Listing date". Other columns show the sources, how many records were
+    combined, and which values a person decided.
+  - Approved and edited values are included. Values a reviewer rejected are
+    blank.
+  - Nothing from rolled-back imports is used, and a rolled-back import can't be
+    exported.
+  - Prices are plain numbers, dates are year-month-day, and ZIP codes keep their
+    leading zeros.
+  - Text that a spreadsheet could run as a formula gets a leading apostrophe, so
+    it stays text.
+
+  Testing
+  - All 244 tests pass (12 new), and so does GitHub CI. One test exports the
+    sample's trusted homes, reads the file back in, and gets the same values.
+  - In Chrome, I checked the row counts, compared prices with the page, and
+    tested an approval and a rollback.
+  - On the live site, the preview works, and saves and rollbacks without the
+    passcode are refused. I changed no production data, and no migration was
+    needed.
+
+  What to know
+  - Anyone with an import's link can download it without the passcode, because
+    the page already shows the same values.
+  - Excel drops the first zero of ZIPs like 02108 if you open the CSV directly.
+    The file is correct, so import that column as text.
+
+  To check it live: unlock the site with your passcode, save the sample file and
+  choose Download trusted homes. This is also a good scene for your video.
+
+  Your build window closes at 7:23 PM Eastern today. The results screen with
+  quality by source, and the mobile and unseen-data tests, are still open. The
+  video and the AI log's conversation link are yours to add. I suggest the
+  unseen-data tests next, since they could reveal wrong results on files Veridex
+  hasn't seen. Should I start there?
+
+✻ Sautéed for 4m 1s · done 2:46 PM
+
+❯ Test Veridex against unseen and adversarial property datasets. Cover unusual  
+  addresses, duplicate records, conflicting prices, missing fields, malformed   
+  CSVs, ambiguous dates and city/ZIP mismatches. Fix genuine issues, avoid      
+  overfitting to the sample dataset, and run the full test suite before         
+  committing and deploying.                                                     
+
+⏺ I'll write down the expected result for each case before running it, so the
+  tests judge the engine instead of copying its behaviour. First, a fresh read
+  of the rules.
+
+  Ran 5 shell commands · 2 failed (ctrl+o to expand)
+
+⏺ Reviewing the rules for likely trouble spots, I'm listing suspects such as
+  "North" vs "N", mixed line endings, and a pile-up of rows at one address, and
+  I'll test them with expected results written first. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The probe ran but its output was swallowed, so I'll write it to a file.
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The probes turned up several silent problems the sample file missed, including
+  duplicate addresses, bad number parsing and a wrongly "corrected" name. I'll
+  check who uses these pieces before fixing them. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The sample writes both date orders cleanly, so requiring same-source evidence
+  is stricter at no cost there. I'm applying the fixes as general rules, without
+  any names or values from my probes. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Two failing checks are left: refusing 0 Oak St is intended, and North St
+  versus N St needs a fix. The remaining old test only pinned "Highway", so I'm
+  moving on to a generator that builds synthetic homes and checks results
+  against known truth. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All three failures came from my generator, not the engine, and I'll fix those
+  without loosening the checks. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Nothing is trusted yet: I'll check the tests catch bugs by running them
+  against the old engine, then compare the sample's results before and after,
+  with the database tests, build and docs running alongside. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The tests hold up: 51 of 90 fail on the old engine and all pass on the new
+  one, with identical sample results. Before deploying, I'm saving a tricky file
+  through the real app, checking it at desktop and phone widths, and exporting
+  it. · summary
+
+  Pushed to main, read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ That took longer than expected. I'll see where it is without starting anything
+  twice.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The deploy and CI pass, but the live site is stuck for over three minutes on
+  3,000 records at one address. My local test only checked result size, not
+  timing, so I'm investigating why. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The slowdown grows with the square of the pile (3.6 s for 3,000 rows here,
+  against 0.04 s for an ordinary file) because each record reformats all 3,000
+  conflicting values. I'm removing that repeated work and adding a time limit to
+  the test next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The slow case now runs in 0.08 s instead of 3.6 s with identical results. I'm
+  rerunning the database tests, build and sample comparison, then deploying and
+  repeating the live requests under a time limit. · summary
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ Background command "Run final tests, commit, push, and verify CI and nasty
+  files on the live preview" completed (exit code 0) · delivered to Claude as a 
+  GetTask result (1.6k chars)
+
+⏺ The stuck request had run into Vercel's 300-second limit; the same file now
+  takes 1.6 seconds live. One last check on CI and the protections for this
+  final commit.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Veridex now handles the unseen and adversarial files I tested, and the fixes
+  are live at https://veridex-green-pi.vercel.app (commit ce5eed0). All 335
+  tests pass (91 new), and so does GitHub CI.
+
+  Problems found and fixed
+
+  Area: Addresses
+  Before: "10 N Oak St" and "10 North Oak Street" were silently two homes
+  Now: One home; also handles N.W., Fifth/5th, Saint/St and a repeated city or
+    ZIP
+  ────────────────────────────────────────
+  Area: Neighbours
+  Before: "N Oak St" and "S Oak St" were flagged as possible duplicates
+  Now: Two homes, no false alarm
+  ────────────────────────────────────────
+  Area: Cities
+  Before: O'Fallon and Cañon City were "corrected" to other spellings
+  Now: Kept as written, and still matched
+  ────────────────────────────────────────
+  Area: Prices
+  Before: "2.01m" became 2,009,999.9999999998
+  Now: Exactly 2,010,000
+  ────────────────────────────────────────
+  Area: Dates
+  Before: 1900-01-01 was trusted, and one source's date order was applied to
+    another
+  Now: Both go to a person
+  ────────────────────────────────────────
+  Area: Contradictions
+  Before: A ZIP in the address that differed from the ZIP column was ignored
+  Now: Goes to a person
+  ────────────────────────────────────────
+  Area: Broken files
+  Before: Mixed line endings could turn a whole file into one rejected row
+  Now: Read correctly
+  ────────────────────────────────────────
+  Area: Very repetitive files
+  Before: 3,000 records at one address hit Vercel's 5-minute limit
+  Now: 1.6 seconds
+
+  The last one only showed up on the live site, after my first push, so there
+  are two commits.
+
+  Avoiding overfitting
+  - Invented files: the tests build files from real US cities, corrupt them and
+    compare the results with the known truth. Across 300 of them, no untrue
+    value was trusted and no two homes were merged.
+  - Old version: 51 of the first 90 new tests fail on it, so they do catch real
+    problems.
+  - Your sample file: its results are identical on every record.
+
+  I changed no production data, and no migration was needed.
+
+  Remaining limits (in the README)
+  - A believable wrong number is only noticed if another record of that home
+    disagrees.
+  - "10A Oak St" and "10 Oak St Unit A" count as two homes, and nothing asks
+    about it.
+  - Imports saved before today's update keep their old address format, so some
+    may not match newer files. To fix one, roll it back and import it again.
+
+  Your build window closes at 7:23 PM Eastern. The results screen with quality
+  by source and a full mobile check are still open, and the video and AI log
+  link are yours to add. I'd do quality by source next. Should I start?
+
+✻ Worked for 14m 46s · done 3:03 PM
+
+❯ Build a data quality dashboard by source. Show record counts, completeness,   
+  detected errors, duplicate rates, unresolved conflicts and trust scores for   
+  each source/import. Add clear visual comparisons, responsive layouts and      
+  tests. Commit, push and deploy after verification.                            
+
+⏺ I'll start with the chart guidance and the code this has to fit into, then
+  settle how each measure is defined before drawing anything.
+
+⏺ Skill(dataviz)
+  ⎿  Loaded skill
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+⏺ One small bar chart per measure, with matching source order and an
+  exact-numbers table, is the plan, with unsaved previews shown to visitors
+  without a passcode. The all-imports page will leave file names off the public
+  view, since import links are currently unlisted. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Both bar colors pass contrast on both backgrounds, and I'm not relying on the
+  failed many-series color checks since each chart uses one color with every bar
+  labelled. Building it now. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The 187 records across five sources add up, but they expose two design flaws:
+  the duplicate chart would show all zeros since the score only penalizes a
+  source for repeating itself, and scores of 90 to 93 are too close to name a
+  worst source, so I'll say so. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The guard in my test did its job: the sample has quoted commas, so splitting
+  on commas isn't a valid "plain look". I'll use a proper CSV reader there and
+  fix the type error, then test in Chrome.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Everything works, and the hand-planted cases come out as expected: 3 conflicts
+  from the overlap I built in. Now the visual check.
+  Read 5 files (ctrl+o to expand)
+
+⏺ The layout reads fine at both sizes, but three things need fixing: the 26%
+  error bar fills its whole track, so I'm switching all percentages to a shared
+  0–100% scale, and I'll also adjust the slightly clipped desktop table and
+  shorten the import labels. · summary
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ The scales are now comparable and the table fits. All 352 tests, lint and the
+  build pass, so I'm committing, pushing and checking it live.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ The first request to the new page returned 404, though the browser loaded it
+  seconds later. That looks like the old version still answering during the
+  switchover, but I'll confirm it's stable.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The data quality dashboard is live at https://veridex-green-pi.vercel.app
+  (commit f122992). The new page answered 404 once while the deploy was
+  switching over, then loaded correctly 20 times out of 20.
+
+  Where to find it
+  - On every file, saved or not: a "Quality by source" section, so visitors can
+    see it with the sample file and no passcode.
+  - Data quality, at the top of the site: compares every source and every import
+    across all saved files. It's empty for now because nothing has been saved
+    in production.
+
+  What it shows
+  - Six bar charts: trust score, completeness, records, records with errors,
+    duplicate rate and unresolved conflicts. Sources stay in the same order in
+    each one.
+  - A table with the exact numbers and each source's most common error.
+  - The layout goes from three columns to two on tablets and one on phones.
+
+  How the trust score works (out of 100)
+
+  ┌────────────────────────────────┬────────┐
+  │              Part              │ Points │
+  ├────────────────────────────────┼────────┤
+  │ Needed values arrived          │ 30     │
+  ├────────────────────────────────┼────────┤
+  │ No wrong or doubtful values    │ 30     │
+  ├────────────────────────────────┼────────┤
+  │ No disputes with other records │ 25     │
+  ├────────────────────────────────┼────────┤
+  │ Source doesn't repeat itself   │ 15     │
+  └────────────────────────────────┴────────┘
+
+  It rates the data as it arrived, so Veridex's fixes don't make a poor source
+  look good. The weights are my judgment and are easy to change in
+  src/engine/rules.ts.
+
+  In the sample file, the five sources score from 90 to 93. The page says that's
+  too close to mean much, rather than naming a worst source.
+
+  Testing
+  - All 352 tests pass (17 new), and so does GitHub CI.
+  - I checked it in Chrome at phone, tablet and desktop widths. I changed no
+    production data, and no migration was needed.
+
+  What to know
+  - File names and import links on the Data quality page appear only after
+    unlocking, because a public list would give away your unlisted links.
+  - The score measures how clean and consistent a source is, not whether it's
+    true. A neatly formatted source that is wrong on its own still scores well.
+
+  Before 7:23 PM Eastern: the last open item in the README's build list is a
+  full mobile check. The video walkthrough and the AI log's conversation link
+  are yours to add. For the video, save the sample file in production first so
+  the Data quality page has something to show.
+
+  Should I do the mobile check next?
+
+✻ Sautéed for 6m 54s · done 3:11 PM
+
+❯ Perform a complete mobile responsiveness check across all Veridex pages and   
+  workflows. Test small phones, tablets and desktop, fix layout or interaction  
+  issues, and verify all 352+ tests still pass. Commit, push and verify the     
+  live deployment.                                                              
+
+⏺ I'll measure this rather than judge it by eye: every page and state at seven
+  screen sizes, checking for sideways scrolling, cut-off text, small tap targets
+  and inputs that make iPhones zoom. Then I'll run the full workflow with real
+  touch input. First, the components I haven't re-read and my browser helper.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ My earlier phone checks measured page width against the browser's reported
+  width, which grows on overflow and could hide the bug. I'll recheck using the
+  real device width. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Standard pages pass, but the stricter check found real faults: long unbroken
+  text overflows the review and rolled-back pages on a 320px phone, pushing
+  Approve buttons off screen, and many tap targets fall below 44px. I'm checking
+  the screenshots next. · summary
+
+  Read 5 files, ran 1 shell command (ctrl+o to expand)
+  ⎿  Referenced file scripts/migrate.mjs
+  ⎿  Referenced file src/db/schema.test.ts
+  ⎿  Referenced file package.json
+  ⎿  Referenced file scripts/check-db.mjs
+  ⎿  Referenced file .gitignore
+
+⏺ Screenshots reveal four problems the measurements missed: a dead-end "not
+  found" page, save and validation messages shown far from the tapped card,
+  columns hidden at 320px, and a CSV file-picker filter that some Android phones
+  may grey out. I'm fixing the underlying causes rather than each symptom. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I'm writing a second script that taps through the whole workflow on four
+  devices, using real screen coordinates so covered buttons fail. It runs
+  alongside the repeat audit on its own database and server. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All overflow is fixed, and the workflow passes the touch-target check on all
+  four devices. I'm checking how it looks next. · summary
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ At 320px, $106,000 breaks into $106,00 and 0, which is a real hazard for
+  prices, so I'm fixing that and extending the audit to catch split numbers on
+  every page before rerunning the full suite. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ The audit is clean and all 352 tests pass, but the touch run tested nothing
+  because both scripts collided on the same download folder. I'm fixing that
+  harness fault and rerunning before I commit. · summary
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ The full workflow passes by touch on all four sizes, and it's pushed. Now the
+  live site, using its public pages only so nothing is saved.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Veridex now works on small phones, tablets and desktop, and the fixes are live
+  at https://veridex-green-pi.vercel.app (commit e3abbff).
+
+  How I tested
+  - Layout: 16 pages and states at seven screen sizes, from a 320px phone to a
+    1440px desktop.
+  - Touch: the whole workflow on two phone sizes, a phone on its side and a
+    tablet: upload, unlock, save, download, review, reopen and roll back.
+  - Live site: all 49 checks of the public pages passed, and saving without the
+    passcode is still refused. I ran the save, review and rollback steps only on
+    local databases, so production data is unchanged.
+  - Test suite: all 352 tests pass, and so does GitHub CI. I added no new
+    automated tests, because these layout checks run in Chrome outside the
+    suite.
+
+  Problems found and fixed
+
+  ┌───────────────────────────────────────────┬─────────────────────────────┐
+  │                  Problem                  │             Now             │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ Long names or notes made pages scroll     │ Long text wraps             │
+  │ sideways and pushed Approve off screen    │                             │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ Many buttons and links were too small to  │ Buttons and fields are at   │
+  │ tap reliably                              │ least 44px tall             │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ "Saved" messages appeared at the top of   │ They stay in view as you    │
+  │ the page, out of sight                    │ scroll                      │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ The review table hid its last column on   │ All the evidence fits       │
+  │ small phones                              │                             │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ The quality table showed only source      │ Names stay in place while   │
+  │ names on phones                           │ you scroll the numbers      │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ The file picker could grey out CSVs on    │ It accepts the other common │
+  │ some Android phones                       │  CSV types                  │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ Missing pages were a blank black screen   │ They explain what happened  │
+  │                                           │ and link back               │
+  └───────────────────────────────────────────┴─────────────────────────────┘
+
+  My earlier phone checks could miss sideways scrolling, because an emulated
+  phone reports a wider screen when content overflows. The new checks use the
+  device's real width, which is how the first problem turned up.
+
+  Not tested: this was Chrome's phone emulation, not a real iPhone or Android
+  phone. Before you submit, open the site on your own phone and try choosing a
+  CSV, since the file picker is the one part I couldn't check.
+
+  Before 7:23 PM Eastern: every item on the README's build list is now done.
+  What's left is yours:
+  1. Save the sample file on the live site, so the Data quality page has
+     something to show.
+  2. Record the video walkthrough and add its link to the README.
+  3. Add the conversation link to the AI log.
+
+  If you send me the two links, I can add them and push. I can also draft a
+  short script for the video if you'd like one.
+
+✻ Crunched for 7m 50s · done 3:20 PM
+
+❯ Add an explainable Property Trust Score (0–100) to every trusted property.    
+  Calculate it using completeness, conflicting values, unresolved issues and    
+  source reliability. Display the score prominently on property records with a  
+  breakdown explaining deductions. Reuse existing data, add tests and deploy.   
+
+⏺ Everything this needs already exists: trusted values, conflicts, open
+  questions and source scores. So the score can be worked out on read, with
+  nothing stored and no migration.
+
+  My design rules:
+  - Start at 100 and subtract whole points, so the listed deductions always add
+    up exactly to the score.
+  - Decisions raise it: answering a question removes its deduction.
+  - A disputed value counts as a conflict, not also as missing, so nothing is
+    charged twice for one fact.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Source reliability barely moves the score, so I'm letting a source lose its
+  full 15 points at a rating of 50 instead of 0. Then I'll write tests with
+  hand-worked expected scores. · summary
+  Ran 1 shell command (ctrl+o to expand)
+  ⎿  Skills restored (dataviz)
+
+⏺ Scores add up on screen, and approving a value raises them. Next I'll look at
+  the screenshots and repeat the phone, tablet and touch checks with the new
+  layout.
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ Everything is clean, and the breakdown reads well at 320px. Next: commit, push
+  and check the live site.
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ Every home on Veridex now has a Property Trust Score from 0 to 100, and it's
+  live at https://veridex-green-pi.vercel.app (commit bf7ea1a). To see it, open
+  the site, choose Try the sample file and open any home.
+
+  How the score works
+
+  Each home starts at 100 and loses whole points, so the listed deductions
+  always add up to the score.
+
+  ┌───────────────┬─────────┬──────────────────────────────────────────────┐
+  │               │ Most it │                                              │
+  │     Part      │   can   │              What costs points               │
+  │               │  lose   │                                              │
+  ├───────────────┼─────────┼──────────────────────────────────────────────┤
+  │ Completeness  │ 40      │ A needed value is unknown: 16 for price, 4   │
+  │               │         │ for any other                                │
+  ├───────────────┼─────────┼──────────────────────────────────────────────┤
+  │ Agreement     │ 30      │ Records disagree and nobody has settled it:  │
+  │               │         │ 25 for price, 10 for any other               │
+  ├───────────────┼─────────┼──────────────────────────────────────────────┤
+  │ Open          │ 15      │ Another question is waiting: 10 if it's      │
+  │ questions     │         │ about which home this is, 5 otherwise        │
+  ├───────────────┼─────────┼──────────────────────────────────────────────┤
+  │ Source        │         │ Its sources' average rating in this file: 0  │
+  │ reliability   │ 15      │ points lost at 100, all 15 at 50 or below,   │
+  │               │         │ and 7 if none has enough records to rate     │
+  └───────────────┴─────────┴──────────────────────────────────────────────┘
+
+  - On the page: the score sits beside each address, labelled High (90+), Fair
+    (70–89) or Low. Opening a home shows each part and the reason for every
+    point lost.
+  - Decisions count: approving a value removes its deduction. In my test,
+    settling a disputed price raised a home from 68 to 93.
+  - Existing data only: the score is calculated when the page opens, so nothing
+    new is stored and there was no database migration.
+
+  Testing
+  - All 370 tests pass, 18 of them new, and GitHub CI passed.
+  - The phone, tablet and touch checks pass with the new layout.
+  - On the live site, the 20 scores I checked add up on screen. I saved nothing
+    to production.
+
+  Worth knowing
+  - It isn't proof of accuracy: the score shows how complete, consistent and
+    settled a record is. A single tidy record that nothing contradicts scores
+    high even if it's wrong. The README says this too.
+  - The point values are my judgment: they're all in src/engine/rules.ts if you
+    want to change them.
+  - CSV downloads don't include the score yet: I can add score and reason
+    columns if you'd like them.
+
+  Still yours before 7:23 PM Eastern: save the sample file on the live site,
+  record the video and add its link to the README, and add the conversation link
+  to the AI log. Opening one home's score breakdown would work well in the
+  video.
+
+✻ Brewed for 5m 12s · done 3:27 PM
+
+❯ Find the exact shared passcode configured for the live Veridex deployment and 
+  identify the sample CSV file I should upload. Don't display or expose any     
+  secrets in your response. Tell me where the passcode is configured and the    
+  exact sample CSV path.                                                        
+
+⏺ I'll check where it's configured by listing names only, and confirm which CSV
+  the app itself uses as its sample.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Live passcode
+
+  It's the VERIDEX_PASSCODE environment variable in Vercel's Production
+  environment. I confirmed it's there without opening its value. To get it:
+
+  1. Open https://vercel.com/riddhi-sabanes-projects/veridex/settings/environmen
+     t-variables
+  2. Find the VERIDEX_PASSCODE row marked Production, not the one marked
+     Development.
+  3. Reveal or copy the value there, and paste it into the live site's Passcode
+     box. It's stored as a readable variable, so Vercel should let you view it.
+
+  Your .env.local also has a VERIDEX_PASSCODE, but that's the Development one. I
+  created the two separately, so don't expect the local one to unlock the live
+  site.
+
+  Sample CSV
+
+  /Users/riddhi/Desktop/veridex/data/messy-properties.csv
+
+  This is the challenge file, with 187 records. Don't pick data/properties.csv
+  in the same folder: it's a different, smaller file with about 30 records.
+
+  To save it on the live site
+
+  1. Open https://veridex-green-pi.vercel.app and upload the file, or choose Try
+     the sample file, which loads the same one.
+  2. Enter the passcode and choose Unlock. It stays unlocked for 12 hours.
+  3. Enter your name and choose Save import.
+
+  The Data quality page will then have something to show. The name you enter
+  appears on the import's page, which anyone with its link can open.
+
+  If you're recording the video, unlock the site before you start, and keep the
+  Vercel settings page off screen.
+
+✻ Churned for 17s · done 3:29 PM
+
+※ recap: Veridex, your property-data app, is live with trust scores and all tests passing; the current task is loading its first saved data. Next, unlock https://veridex-green-pi.vercel.app with the Production passcode from Vercel and save data/messy-properties.csv. (turn off recaps in /config)
+
+❯ Build a Geographic Intelligence map for Veridex. First inspect the existing   
+  data model and dependencies. Add an interactive map showing saved properties  
+  with markers color-coded by their Property Trust Score (High, Fair, Low).     
+  Clicking a marker should show the property address, trust score and           
+  unresolved issues. Use reliable coordinates only; don't invent locations or   
+  add a paid API dependency. If exact geocoding isn't available, show a useful  
+  city/ZIP-level map instead. Keep existing features intact, add tests, run the 
+  full test suite, and deploy to Vercel.                                        
+
+⏺ I'll start with the data model, the dependencies, and which location data the
+  records really have.
+
+  Ran 4 shell commands (ctrl+o to expand)
+
+⏺ The app's zipcodes package has latitude and longitude, but the records
+  themselves only carry address, city, state and ZIP. I'm checking those
+  coordinates against the official Census positions before relying on them. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The package's ZIP coordinates aren't reliable (306 have none, some Alaska ones
+  are far off, and PO boxes share a stand-in point), so I'll use only the
+  official Census positions, falling back to the city centre or "not on the
+  map". Next I'll work out how homes are identified across imports. · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ The map design is settled: homes sit at their ZIP's centre or their city's
+  centre, grouped markers show the High, Fair and Low mix, and no tiles or
+  outside APIs are used. Import maps stay unlisted, and site-wide addresses only
+  appear after unlocking. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Positions look right. Two fixes: Boise's official name is "Boise City", and
+  the borders can be stored more compactly. Then the map logic, page and
+  component.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Types and lint pass. One bug I spotted while rereading: after a drag, choosing
+  a marker by keyboard would be ignored. I'll fix that, then add tests, docs
+  and a real browser check.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The tests exposed a north-south flip in my projection, which is why the map
+  came out upside down. I'm fixing that, adding the missing Louisville entry,
+  and correcting two errors in the test code. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Every interaction passes. Now the pictures.
+
+  Read 5 files (ctrl+o to expand)
+
+⏺ The map renders correctly in dark, light, and phone layouts, but California is
+  clipped at the edge for near-national views. I'll fix that so the full map
+  shows, then run the complete suite along with the layout and touch checks. 
+  · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ All 395 tests pass, but a log line showed five Houston homes grouped under
+  Fort Worth, since a place joins the first marker in range rather than the
+  nearest. I'm adding a test for that fix, then shipping. · summary
+
+  Pushed to main (ctrl+o to expand)
+
+⏺ Pushed, with every check clean. Now the live site, reading only.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The property map is live at https://veridex-green-pi.vercel.app/map (commit
+  aedb91d), and it already shows the 120 homes from the file saved on the live
+  site.
+
+  Addresses are hidden on the public map until someone enters the passcode.
+  Without it, visitors see markers, scores and which fields are unresolved.
+  Import links are deliberately unlisted, and a public list of every address
+  would have undone that. For your video, either unlock first or open a saved
+  import and choose See on a map. That map shows addresses to anyone who has the
+  link.
+
+  What it does
+  - Markers: each ring shows the mix of High, Fair and Low scores, and the
+    number is how many homes are there.
+  - Details: clicking a marker lists each home's address, trust score and
+    unresolved issues, lowest score first, with a link to its review.
+  - Controls: you can drag, pinch, use the zoom buttons or arrow keys, and
+    filter by score. A table below compares cities.
+
+  Where the locations come from
+  - Your files have no coordinates, so each home is shown at the official US
+    Census centre of its ZIP. If the ZIP is unknown, disputed or not a mapped
+    area (such as PO box ZIPs), it uses the city's centre.
+  - Homes with neither are listed below the map with the reason.
+  - I didn't use the coordinates in the zipcodes package you already have. Some
+    of its Alaska ZIPs are over 600 miles off, and 306 ZIPs have no position.
+  - There's no paid API, key, new package or database migration, and no address
+    is sent to an outside service.
+
+  Testing
+  - All 396 tests pass, 26 of them new, and GitHub CI passed.
+  - The full workflow still passes by touch on phone and tablet sizes. This was
+    Chrome's emulation, not a real phone.
+  - On the live site I checked the locked map only. I tested clicking through to
+    addresses on a local copy with the same sample file.
+
+  Limits
+  - It's a ZIP and city map, so homes in the same ZIP share a marker, and there
+    are no streets when you zoom in.
+  - Guam and the other smaller territories aren't shown.
+
+  Still yours before 7:23 PM Eastern: the video link in the README and the
+  conversation link in the AI log. Send me both and I'll add them.
+✻ Worked for 10m 16s · done 3:45 PM
+
+※ recap: Veridex turns messy property CSVs into trusted records, and the trust-score property map is now live at https://veridex-green-pi.vercel.app/map. Next, send me your video walkthrough link and AI log conversation link before 7:23 PM Eastern so I can add them.
+
+❯ /resume 
+  ⎿  Resume cancelled
+
+❯ /resume 
+  ⎿  Resume cancelled
+
+❯ claude --continue                                                             
+
+⏺ You're already in the right session, so there's nothing to resume. claude 
+  --continue is a command for your terminal, not this chat: it reopens the most
+  recent conversation in the folder you run it from. To use it later, run:
+
+  cd /Users/riddhi/Desktop/veridex
+  claude --continue
+
+  Where things stand: the property map was the last piece of work. It's pushed
+  and live (commit aedb91d), all 396 tests pass, and nothing is left uncommitted
+  or half-finished.
+
+  Left before 7:23 PM Eastern:
+  1. Record the video walkthrough and send me the link for the README.
+  2. Send me the conversation link for the AI log.
+
+  I can add both links and push them once you have them. I can also draft a
+  short video script covering upload, trust scores, review and the map, if that
+  would help.
+
+✻ Brewed for 9s · done 4:34 PM
+
+❯ I want a complete UI polish of Veridex, taking visual inspiration from New    
+  Western's official website (newwestern.com). Make it feel like a premium,     
+  production-grade real estate intelligence platform: clean, confident, modern, 
+  with a warm white/off-white background, charcoal typography and restrained    
+  gold accents. First inspect New Western's visual identity and our existing    
+  app. Redesign the entire Veridex interface consistently, not just the map.    
+  The map especially needs a major upgrade: make it wide and prominent, use a   
+  clean professional basemap, improve marker clustering and colors, add         
+  polished zoom controls, filters and a refined property-details panel when a   
+  marker is selected. Improve the dashboard cards, tables, navigation,          
+  typography, spacing and responsive layouts too. Keep all existing             
+  functionality and data flows intact. Do not invent property coordinates or    
+  use paid APIs. Keep Veridex branding distinct; don't copy New Western's logo  
+  or imply affiliation. Run all tests, check desktop and mobile layouts, then   
+  commit, push and deploy. Prioritize visual quality over adding new features.  
+
+⏺ I'll look at New Western's real visual identity and today's Veridex side by
+  side, along with the code I'll be restyling.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ Their page source is mostly #2c2c2c charcoal and #c0985c gold. Next: how they
+  actually use them on screen, today's Veridex, and the rest of the code.
+
+  Read 4 files, ran 5 shell commands (ctrl+o to expand)
+
+⏺ I've got New Western's look mapped out, so I'm redesigning all of Veridex's
+  visible interface while keeping its V mark and Geist font. For the map I'll
+  use the free OpenFreeMap basemap drawn with MapLibre, and gold will stay
+  decorative so it never reads as a status. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ The colours now pass the contrast and colour-blindness checks. Next I'll set
+  up a static route for MapLibre's worker file, then build the foundation:
+  tokens, styles, navigation, logo and the map engine. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+∷ Claude Code can't use your Claude subscription, usually because your 
+  plan has ended or a payment is past due · Pay or renew at 
+  https://claude.ai/settings/billing (if you just paid, try again 
+  shortly)
+
+❯ fixed                                                                         
+
+⏺ I'm not sure what "fixed" refers to, so I'll check whether anything changed on
+  disk that wasn't me, then carry on with the redesign.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Every change there is mine and the live site is untouched, so I'm carrying on.
+  Next: the map itself, then the restyle of every other screen.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Only one lint issue and the outdated map tests are left. I'll fix those, then
+  look at every screen.
+
+  Read 7 files, ran 2 shell commands (ctrl+o to expand)
+  ⎿  Referenced file scripts/migrate.mjs
+  ⎿  Referenced file src/db/schema.test.ts
+  ⎿  Referenced file package.json
+  ⎿  Referenced file scripts/check-db.mjs
+  ⎿  Referenced file .gitignore
+
+⏺ The pages look right, but the map stays blank because its library's stylesheet
+  collapses the container to zero height. I'm fixing that next, along with the
+  street lines over the hero text, the logo name at 390px, the map overflowing a
+  laptop screen, and the roll back box's prominence on imports. · summary
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ The map looks right; I'll bring state borders in earlier since they barely
+  show at this zoom, then run the full verification, including the four browser
+  checks and the /map layout audit. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The map, touch and layout tests all pass. Remaining: a 320px squeeze on the
+  map page, one database test expecting old wording, and a score script looking
+  for an old class name; the "Veridex" lines are false alarms from the
+  deliberately kept logo name. · summary
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ All tests pass and the map works at every zoom level. I'm adding a solid
+  header, enlarging the legend numbers, and shifting the "Fair" pins toward the
+  ring orange, then shipping. · summary
+
+  Pushed to main (ctrl+o to expand)
+⏺ Pushed. Now the live site, reading only.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ The redesign is live at https://veridex-green-pi.vercel.app (commit 4ee3041),
+  on every page and not just the map.
+
+  The look
+  - Colours: warm off-white background, white cards and charcoal type, with gold
+    kept to accents and a few key buttons. Green, orange and red are used only
+    for scores and statuses.
+  - From New Western: I took cues from their palette, large tight headlines and
+    generous spacing. Veridex keeps its own V mark and typeface, and nothing of
+    theirs is copied.
+  - Pages: there's a new home page and a fixed navigation bar. Cards, tables,
+    buttons, forms and the review screen are all restyled to match.
+
+  The map
+  - Basemap: it's now wide, on a real street map with roads, cities and state
+    borders, coloured to match the site.
+  - Markers: a ring shows how many homes share a place and how they score. A
+    single home shows its own trust score.
+  - Details: choosing a marker zooms in and opens a panel with price, beds,
+    baths, score and unresolved issues.
+  - Filters: by score, by city, or unresolved homes only.
+  - Positions: still only official Census ZIP and city centres.
+
+  Testing
+  - All 397 tests pass, and so does GitHub CI.
+  - I checked layouts from 320px phones to desktop, and ran the full workflow by
+    touch on phone and tablet sizes. This was Chrome's emulation, so try it
+    once on your own phone.
+  - On the live site I only viewed pages, so your saved data is unchanged.
+
+  What changed besides the styling
+  - New dependency: the map uses MapLibre, which is free and open source. Its
+    background comes from OpenFreeMap, which is free and needs no key but
+    doesn't guarantee uptime. If it's down, the markers and city table still
+    work. It never receives addresses or scores.
+  - No dark mode: there's now one light theme.
+  - Roll back this import moved to the bottom of the import page.
+
+  For your video, unlock the site first: the public map hides addresses and
+  prices until you do.
+
+  Still yours before 7:23 PM Eastern: the video link for the README and the
+  conversation link for the AI log. Send me both and I'll add them.
+
+✻ Worked for 11m 8s · done 4:54 PM
+
+※ recap: Veridex, your property data app, is redesigned and live at https://veridex-green-pi.vercel.app, with all tests passing. Next, before 7:23 PM Eastern, send me the video walkthrough link for README.md and the conversation link for the AI log.
+
+❯ I have a Gemini API key from Google AI Studio. Integrate Gemini into the Ask  
+  Veridex chatbot using the official Google GenAI JavaScript SDK and an         
+  eligible free-tier Flash model. Build a secure server-side API route; read    
+  GEMINI_API_KEY from environment variables only. Never expose it to the        
+  frontend or commit it. Ground answers in actual saved Neon property records,  
+  review decisions, source metrics and existing trust-score logic. Support      
+  contextual property questions and multi-turn chat. Keep the assistant         
+  read-only. Add graceful handling for quota limits, API errors and missing     
+  configuration. Update .env.example without any real secrets, add tests, and   
+  preserve existing functionality. Tell me exactly how to configure the key     
+  locally and in Vercel, then deploy.                                           
+
+⏺ First I'll check what's there, because I don't remember an "Ask Veridex"
+  chatbot in this codebase. I'll also check Google's current SDK and free-tier
+  models from their docs rather than memory.
+
+  Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Skills restored (dataviz)
+
+⏺ The repo has no Ask Veridex chatbot in any branch, so I'll build it alongside
+  the Gemini connection. Next I'm checking which Flash models are free, how the
+  current SDK works, and the code the answers depend on. · summary
+
+  Ran 4 shell commands · 1 failed (ctrl+o to expand)
+
+⏺ Some Gemini models have no free tier, so I need the exact list. I'll also read
+  the parts of the data code that got cut off.
+
+  Ran 4 shell commands (ctrl+o to expand)
+
+⏺ The docs favor gemini-3.8-flash, which is stable and free, over the Gemini 4
+  Neon and Carbon models, and they recommend the Interactions API for new code.
+  On the free tier, Google may use what's sent to improve its products and human
+  reviewers may read it, so I'm checking the exact terms before deciding what
+  the chat should send. · summary
+
+  Ran 4 shell commands (ctrl+o to expand)
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; npm install --save
+      @google/genai@^3.12.0 --ignore-scripts 2>&1 | tail -8; git diff --stat; cd
+      node_modules/@google/genai; ls d…)
+  ⎿  npm warn deprecated node-domexception@1.0.0: Use your platform's nativ
+     e DOMException instead
+     … +88 lines (ctrl+o to expand)
+  ⎿  Updated package.json +1
+      13      "db:migrate": "node --env-file-if-exists=.env.local scripts
+          /migrate.mjs"
+      14    },
+      15    "dependencies": {
+      16 +    "@google/genai": "^3.12.0",                                
+      17      "geist": "^1.10.0",
+      18      "maplibre-gl": "^6.23.1",
+      19      "next": "16.5.3",
+  ⎿  … +1 file changed
+     package-lock.json
+  ⎿  (timeout 1m 30s)
+
+⏺ The data code gives me a clean base to build on. Last check before writing:
+  the SDK's real types and what its errors look like, because the README doesn't
+  cover errors for this API.
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+⏺ The SDK is being tested against a local stand-in, so I'm sending one real
+  request with a fake key to see how Google rejects it before writing the error
+  handling. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ A bad key returns a plain 400 with API_KEY_INVALID in the body, so I'll detect
+  that case specifically. I'm now writing the grounding engine, server side,
+  and route. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; sed -n 1,60p
+      node_modules/next/dist/docs/app/api-reference/file-conventions/route.md |
+      cut -c1-200; grep -n "maxDuration" -B2…)
+  ⎿  ---
+     title: route.js
+     description: API reference for the route.js special file.
+     … +70 lines (ctrl+o to expand)
+  ⎿  Created src/engine/saved-homes.ts +27
+       1 +import { homeKey } from "./match";                             
+       2 +import { measureQuality } from "./quality";                    
+       3 +import { scoreHome, type PropertyScore } from "./score";       
+       4 +import { trustedHomes, type OtherRecord, type TrustedHome } fro
+         +m "./trust";                                                   
+       5 +import type { PreviewRecord } from "./types";                  
+       6 +                                                               
+       7 +export type SavedRecords = { id: string; records: PreviewRecord
+         +[]; others?: OtherRecord[] };                                  
+       8 +export type SavedHome = { home: TrustedHome; trust: PropertySco
+         +re; importId: string };                                        
+       9 +                                                               
+      10 +/**                                                            
+      11 + * Every saved home once. Imports come newest first, and a home
+         + in several is taken from the newest,                          
+      12 + * so its score matches that import's page.                    
+      13 + */                                                            
+      14 +export function savedHomes(imports: SavedRecords[]): SavedHome[
+         +] {                                                            
+      15 +  const seen = new Set<string>();                              
+      16 +  return imports.flatMap(({ id: importId, records, others }) =>
+         + {                                                             
+      17 +    const sourceScores = new Map(measureQuality([{ records, oth
+         +ers }]).map((q) => [q.key, q.score]));                         
+      18 +    const cleanOf = new Map(records.map((r) => [r.row, r.clean]
+         +));                                                            
+      19 +    return trustedHomes(records, others).flatMap((home) => {   
+      20 +      // Without a full location, nothing says it is the same h
+         +ome as one in another file.                                    
+      21 +      const key = homeKey(cleanOf.get(home.row)!) ?? `${importI
+         +d}|${home.row}`;                                               
+      22 +      if (seen.has(key)) return [];                            
+      23 +      seen.add(key);                                           
+      24 +      return [{ home, trust: scoreHome(home, sourceScores), imp
+         +ortId }];                                                      
+      25 +    });                                                        
+      26 +  });                                                          
+      27 +}                                                              
+  ⎿  Created src/engine/ask.ts +328
+        1 +import { fold, normalizeAddress, normalizeCity, normalizeState
+          + } from "./normalize";                                        
+        2 +import { measureQuality, weakestPart, wholePercent, type Quali
+          +ty } from "./quality";                                        
+        3 +import { LIMITS } from "./rules";                             
+        4 +import { savedHomes, type SavedRecords } from "./saved-homes";
+        5 +import type { TrustedFieldName } from "./trust";              
+        6 +import type { Field } from "./types";                         
+        7 +                                                              
+        8 +/**                                                           
+        9 + * What the assistant may know, and the lookups it may ask for
+          +. Everything is worked out by the same rules as               
+       10 + * the pages, before the assistant is involved. The lookups on
+          +ly read this copy, so nothing it says can change a record.    
+       11 + *                                                            
+       12 + * Reviewers' names and notes, uploaders' names and original f
+          +iles are never included.                                      
+       13 + */                                                           
+       14 +export type AskImport = SavedRecords & { filename: string; imp
+          +ortedAt: Date };                                              
+       15 +                                                              
+       16 +type HomeFacts = {                                            
+       17 +  ref: string;                                                
+       18 +  /** Null when the reader may not see it. The same goes for e
+          +verything marked private below. */                            
+       19 +  address: string | null;                                     
+       20 +  city: string | null;                                        
+       21 +  state: string | null;                                       
+       22 +  zip: string | null;                                         
+       23 +  trust_score: number;                                        
+       24 +  trust: "high" | "fair" | "low";                             
+       25 +  points_lost: { part: string; points: number; field: Field | 
+          +null; reason?: string }[];                                    
+       26 +  unresolved: { field: Field; reasons?: string[]; suggested?: 
+          +string | number | null; records_say?: { source: string; listed
+          +: string | null; value: string | number | null }[] }[];       
+       27 +  /** Private. */                                             
+       28 +  values: { field: TrustedFieldName; value: string | number | 
+          +null; state: string; why: string; options?: { value: string | 
+          +number; sources: string[] }[] }[] | null;                     
+       29 +  /** Private. */                                             
+       30 +  sources: string[] | null;                                   
+       31 +  records: number;                                            
+       32 +  decisions: { field: Field; action: string; value?: string | 
+          +null; on: string }[];                                         
+       33 +};                                                            
+       34 +                                                              
+       35 +export type Facts = {                                         
+       36 +  showPrivate: boolean;                                       
+       37 +  homes: HomeFacts[];                                         
+       38 +  /** Where each home can be opened. Never sent to the assista
+          +nt. */                                                        
+       39 +  importOf: Map<string, string>;                              
+       40 +  sources: Quality[];                                         
+     … +288 lines (ctrl+o to expand)
+  ⎿  Updated src/engine/rules.ts +2
+      36      unrated: 7,
+      37      bands: { high: 90, fair: 70 },
+      38    },
+      39 +  /** How much the assistant is told at once: homes in one look
+         +up, records of one home, cities, imports, and links under an an
+         +swer. */                                                       
+      40 +  ask: { homes: 20, records: 10, cities: 30, imports: 10, links
+         +: 5 },                                                         
+      41  } as const;
+      42 
+      43  export const ISSUE_LABELS: Record<IssueCode, string> = {
+  ⎿  Updated src/engine/map.ts +19 -37
+      1 -import { homeKey } from "./match";                              
+      1  import { normalizeCity, placeKey } from "./normalize";
+      3 -import { measureQuality } from "./quality";                     
+      4 -import { scoreHome, type PropertyScore } from "./score";        
+      5 -import { trustedHomes, type OtherRecord, type QuestionField, typ
+        -e TrustedFieldName, type TrustedHome } from "./trust";          
+      6 -import type { PreviewRecord } from "./types";                   
+      2 +import { savedHomes, type SavedRecords } from "./saved-homes";  
+      3 +import type { PropertyScore } from "./score";                   
+      4 +import type { QuestionField, TrustedFieldName, TrustedHome } fro
+        +m "./trust";                                                    
+      5 
+      6  export type Band = PropertyScore["band"];
+      7  /** Official centers of ZIP areas and cities. */
+     ...
+      32    unplaced: { reason: string; homes: number }[];
+      33  };
+      34 
+      37 -type Source = { id: string; records: PreviewRecord[]; others?: 
+         -OtherRecord[] };                                               
+      38 -                                                               
+      39 -/**                                                            
+      40 - * Puts every home on the map once. Imports come newest first, 
+         -and a home in several is taken from the                        
+      41 - * newest, so its score matches that import's page.            
+      42 - */                                                            
+      43 -export function mapHomes(imports: Source[], places: Places, sho
+         -wPrivate: boolean): HomeMap {                                  
+      44 -  const seen = new Set<string>();                              
+      35 +/** Puts every saved home on the map once. */                  
+      36 +export function mapHomes(imports: SavedRecords[], places: Place
+         +s, showPrivate: boolean): HomeMap {                            
+      37    const spots = new Map<string, Spot>();
+      38    const unplaced = new Map<string, number>();
+      39    const homes: MapHome[] = [];
+      48 -  let id = 0;                                                  
+      49 -  for (const { id: importId, records, others } of imports) {   
+      50 -    const sourceScores = new Map(measureQuality([{ records, oth
+         -ers }]).map((q) => [q.key, q.score]));                         
+      51 -    const cleanOf = new Map(records.map((r) => [r.row, r.clean]
+         -));                                                            
+      52 -    for (const home of trustedHomes(records, others)) {        
+      53 -      // Without a full location, nothing says it is the same h
+         -ome as one in another file.                                    
+      54 -      const key = homeKey(cleanOf.get(home.row)!) ?? `${importI
+         -d}|${home.row}`;                                               
+      55 -      if (seen.has(key)) continue;                             
+      56 -      seen.add(key);                                           
+      57 -      const spot = spotOf(home, places);                       
+      58 -      if (typeof spot === "string") {                          
+      59 -        unplaced.set(spot, (unplaced.get(spot) ?? 0) + 1);     
+     … +30 lines (ctrl+o to expand)
+  ⎿  Created src/server/gemini.ts +76
+       1 +import { GoogleGenAI, type Interactions } from "@google/genai";
+       2 +import { instructions, LOOKUPS, lookUp, type Facts } from "@/en
+         +gine/ask";                                                     
+       3 +                                                               
+       4 +/** Never import this from a client component: it reads the API
+         + key. */                                                       
+       5 +                                                               
+       6 +/** Both are free of charge on Google's free tier, and each has
+         + its own quota. The second is used only when the first is busy.
+         + */                                                            
+       7 +const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];  
+       8 +const MAX_LOOKUP_ROUNDS = 4;                                   
+       9 +const TOTAL_MS = 50_000;                                       
+      10 +                                                               
+      11 +export type Turn = { role: "user" | "assistant"; text: string }
+         +;                                                              
+      12 +export type Problem = "not configured" | "bad key" | "daily lim
+         +it" | "busy" | "no answer" | "unavailable";                    
+      13 +                                                               
+      14 +export class AskError extends Error {                          
+      15 +  constructor(readonly problem: Problem) {                     
+      16 +    super(problem);                                            
+      17 +  }                                                            
+      18 +}                                                              
+      19 +                                                               
+      20 +const apiKey = () => process.env.GEMINI_API_KEY?.trim() || null
+         +;                                                              
+      21 +export const isConfigured = () => apiKey() !== null;           
+      22 +                                                               
+      23 +/** Answers the last question in the conversation. Nothing is s
+         +tored for later at Google's end (`store: false`). */           
+      24 +export async function answer(turns: Turn[], facts: Facts, scope
+         +: "all" | "import"): Promise<string> {                         
+      25 +  const key = apiKey();                                        
+      26 +  if (!key) throw new AskError("not configured");              
+      27 +  const ai = new GoogleGenAI({ apiKey: key });                 
+      28 +  const system = instructions(facts, scope);                   
+      29 +  const deadline = Date.now() + TOTAL_MS;                      
+      30 +  let problem: AskError | undefined;                           
+      31 +  for (const model of MODELS) {                                
+      32 +    try {                                                      
+      33 +      return await converse(ai, model, system, turns, facts, de
+         +adline);                                                       
+      34 +    } catch (error) {                                          
+      35 +      const next = error instanceof AskError ? error : new AskE
+         +rror(problemOf(error));                                        
+      36 +      // Only the kind and status are logged. The error itself 
+         +holds the request, with the key and the question.              
+      37 +      console.error("Gemini did not answer", model, next.proble
+         +m, (error as { status?: number }).status ?? "");               
+      38 +      // The daily limit is worth telling the reader about, eve
+         +n if the second model fails in another way.                    
+      39 +      if (problem?.problem !== "daily limit") problem = next;  
+      40 +      if (next.problem === "bad key" || next.problem === "no an
+         +swer") break;                                                  
+     … +36 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     src/app/api/ask/route.ts
+  ⎿  (timeout 1m 30s)
+
+⏺ That compiles, and the map tests still pass after I moved its home
+  de-duplication into a shared file. Next: the chat panel, the "Ask about this
+  home" buttons and the docs.
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; curl -sL -m 20
+      https://ai.google.dev/gemini-api/docs/thinking.md.txt | grep -nE
+      "thinking_level|3\.8 Flash|3\.5 Flash-Lite|min…)
+  ⎿  55:An encrypted representation of the model's internal reasoning state
+     . Always present, even when the model performs minimal reasoning.
+     815:control this behavior using the `thinking_level` parameter. To com
+     … +30 lines (ctrl+o to expand)
+  ⎿  Created src/components/ask-veridex.tsx +214
+        1 +"use client";                                                 
+        2 +                                                              
+        3 +import Link from "next/link";                                 
+        4 +import { usePathname, useSearchParams } from "next/navigation"
+          +;                                                             
+        5 +import { Suspense, useCallback, useEffect, useRef, useState, t
+          +ype FormEvent, type ReactNode } from "react";                 
+        6 +                                                              
+        7 +type Message = { role: "user" | "assistant"; text: string; hom
+          +es?: { label: string; href: string }[] };                     
+        8 +                                                              
+        9 +const ASK = "veridex:ask";                                    
+       10 +const MAX_QUESTION = 1_000;                                   
+       11 +const IDEAS = {                                               
+       12 +  all: ["Which homes should I review first?", "Which source is
+          + the least reliable, and why?", "Which city has the most unres
+          +olved issues?"],                                              
+       13 +  import: ["What still needs a decision in this file?", "Which
+          + homes have the lowest trust scores, and why?", "What have rev
+          +iewers decided so far?"],                                     
+       14 +};                                                            
+       15 +                                                              
+       16 +/** Opens the chat and asks about one home. */                
+       17 +export function AskAboutHome({ address, place }: { address: st
+          +ring; place: string }) {                                      
+       18 +  const question = `What should I know about ${address}${place
+          + ? `, ${place}` : ""}, and why does it have its trust score?`;
+       19 +  return (                                                    
+       20 +    <button type="button" onClick={() => window.dispatchEvent(
+          +new CustomEvent(ASK, { detail: question }))} className="link m
+          +in-h-11 text-left">                                           
+       21 +      Ask about this home                                     
+       22 +    </button>                                                 
+       23 +  );                                                          
+       24 +}                                                             
+       25 +                                                              
+       26 +/** Reading the address needs a boundary, so that pages can st
+          +ill be built ahead of time. */                                
+       27 +export function AskVeridex() {                                
+       28 +  return <Suspense><Chat /></Suspense>;                       
+       29 +}                                                             
+       30 +                                                              
+       31 +/** The import the reader has open, if any. Its link already s
+          +hows everything in it. */                                     
+       32 +function useOpenImport(): string | null {                     
+       33 +  const path = usePathname();                                 
+       34 +  const only = useSearchParams().get("import");               
+       35 +  return /^\/imports\/([^/]+)/.exec(path)?.[1] ?? (path === "/
+          +map" ? only : null);                                          
+       36 +}                                                             
+       37 +                                                              
+       38 +function Chat() {                                             
+       39 +  const importId = useOpenImport();                           
+       40 +  const [open, setOpen] = useState(false);                    
+     … +174 lines (ctrl+o to expand)
+  ⎿  Updated src/app/layout.tsx +3 -1
+      1  import type { Metadata } from "next";
+      2  import { GeistMono } from "geist/font/mono";
+      3  import { GeistSans } from "geist/font/sans";
+      4 +import { AskVeridex } from "@/components/ask-veridex";          
+      5  import { SiteNav } from "@/components/site-nav";
+      6  import "./globals.css";
+      7 
+     ...
+      21          {/* The map uses more of a wide screen than text can. *
+          /}
+      22          <main className="mx-auto w-full max-w-6xl flex-1 px-4 p
+          y-10 has-data-wide:max-w-[100rem] sm:px-8 sm:py-14 sm:has-data-
+          wide:py-8">{children}</main>
+      23          <footer className="border-t border-line">
+      23 -          <p className="mx-auto max-w-[100rem] px-4 py-6 text-s
+         -m text-muted sm:px-8">Veridex. Property records people can trus
+         -t.</p>                                                         
+      24 +          <p className="mx-auto max-w-[100rem] px-4 pt-6 pb-24 
+         +text-sm text-muted sm:px-8">Veridex. Property records people ca
+         +n trust.</p>                                                   
+      25          </footer>
+      26 +        <AskVeridex />                                         
+      27        </body>
+      28      </html>
+      29    );
+  ⎿  Updated src/components/trusted-homes.tsx +7 -3
+       6  import { scoreHome, type PropertyScore, type ScorePart } from "
+          @/engine/score";
+       7  import { formatValue, isPlace, trustedHomes, type OtherRecord,
+          type TrustedField, type TrustedHome } from "@/engine/trust";
+       8  import type { PreviewRecord } from "@/engine/types";
+       9 +import { AskAboutHome } from "./ask-veridex";                  
+      10  import { FIELD_NAMES } from "./record-item";
+      11  import { BANDS, Chevron, ScoreTile } from "./score";
+      12 
+     ...
+      66          <p className="mt-4 text-muted">No homes in this group.<
+          /p>
+      67        ) : (
+      68          <ul className="card mt-4 overflow-hidden">
+      68 -          {visible.slice(0, shown).map((home) => <HomeItem key=
+         -{home.row} home={home} trust={scoreHome(home, sourceScores)} />
+         -)}                                                             
+      69 +          {visible.slice(0, shown).map((home) => <HomeItem key=
+         +{home.row} home={home} trust={scoreHome(home, sourceScores)} sa
+         +ved={importId !== undefined} />)}                              
+      70          </ul>
+      71        )}
+      72        {visible.length > shown && (
+     ...
+      124    );
+      125  }
+      126 
+      126 -function HomeItem({ home, trust }: { home: TrustedHome; trust:
+          - PropertyScore }) {                                           
+      127 +function HomeItem({ home, trust, saved }: { home: TrustedHome;
+          + trust: PropertyScore; saved: boolean }) {                    
+      128    const open = home.fields.filter((f) => f.state === "review")
+           ;
+      129    const price = home.fields.find((f) => f.field === "list_pric
+           e")!;
+      130    const undecided = new Set([
+     ...
+      150          </summary>
+      151          <div className="border-t border-line bg-background px-
+           4 pt-3 pb-4 text-sm sm:px-5 sm:pt-5">
+      152            <ScoreBreakdown trust={trust} />
+      152 -          <p className="mt-3 text-muted">Sources: {home.source
+          -s.join(", ")}</p>                                             
+      153 +          <div className="mt-3 flex flex-wrap items-center jus
+          +tify-between gap-x-4">                                        
+      154 +            <p className="text-muted">Sources: {home.sources.j
+          +oin(", ")}</p>                                                
+      155 +            {saved && <AskAboutHome address={home.address} pla
+          +ce={home.place} />}                                           
+      156 +          </div>                                              
+      157            {home.questions.length > 0 && (
+      158              <ul className="note mt-3 space-y-1">{home.question
+           s.map((q) => <li key={q}>{q}</li>)}</ul>
+      159            )}
+  ⎿  Updated src/components/property-map.tsx +2
+       8  import { boundsOf, markersAt, type Band, type MapHome, type Mar
+          ker, type Spot } from "@/engine/map";
+       9  import { formatValue } from "@/engine/trust";
+      10  import mapStyle from "./map-style.json";
+      11 +import { AskAboutHome } from "./ask-veridex";                  
+      12  import { FIELD_NAMES } from "./record-item";
+      13  import { BAND_ORDER, BANDS, Chevron, ScoreTile } from "./score"
+          ;
+      14 
+     ...
+      304            </Link>
+      305          )}
+      306        </div>
+      307 +      {home.address && <AskAboutHome address={home.address} pl
+          +ace={home.place} />}                                          
+      308      </li>
+      309    );
+      310  }
+  ⎿  Updated src/server/gemini.ts +3 -1
+       7  const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+       8  const MAX_LOOKUP_ROUNDS = 4;
+       9  const TOTAL_MS = 50_000;
+      10 +/** Short enough that the second model still gets a turn when t
+         +he first hangs. */                                             
+      11 +const REQUEST_MS = 25_000;                                     
+      12 
+      13  export type Turn = { role: "user" | "assistant"; text: string }
+          ;
+      14  export type Problem = "not configured" | "bad key" | "daily lim
+          it" | "busy" | "no answer" | "unavailable";
+     ...
+      55      const reply = await ai.interactions.create({
+      56        model, input: steps, store: false, system_instruction: sy
+          stem, tools: LOOKUPS,
+      57        generation_config: { thinking_level: "low", tool_choice:
+          round < MAX_LOOKUP_ROUNDS ? "auto" : "none" },
+      56 -    }, { timeout_ms: left, retries: { strategy: "none" } });   
+      58 +    }, { timeout_ms: Math.min(left, REQUEST_MS), retries: { str
+         +ategy: "none" } });                                            
+      59      const calls = (reply.steps ?? []).filter((s) => s.type ===
+          "function_call");
+      60      if (calls.length === 0 || round >= MAX_LOOKUP_ROUNDS) {
+      61        const text = reply.output_text?.trim();
+  ⎿  … +3 files changed
+     .env.example
+     README.md
+     docs/DECISION_LOG.md
+  ⎿  (timeout 1m 30s)
+
+⏺ Types and lint are clean. Now the tests: unit tests for grounding and privacy,
+  error-path tests against a local stand-in for Google, and end-to-end tests of
+  the real route on a real Postgres.
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad; curl -sL
+      -m 20 https:…)
+  ⎿  | Model | Default Thinking | Levels Supported |
+     | --- | --- | --- |
+     | gemini-4-carbon | On (medium) | low, medium, high |
+     … +78 lines (ctrl+o to expand)
+  ⎿  Created src/engine/ask.test.ts +141
+        1 +import { readFileSync } from "node:fs";                       
+        2 +import { describe, expect, it } from "vitest";                
+        3 +import { analyzeCsv } from "./analyze";                       
+        4 +import { factsFor, homesNamed, instructions, lookUp, overview,
+          + type Facts } from "./ask";                                   
+        5 +import { savedHomes } from "./saved-homes";                   
+        6 +import type { PreviewRecord } from "./types";                 
+        7 +                                                              
+        8 +const HEADER = "address,city,state,zip,list_price,beds,baths,s
+          +qft,source";                                                  
+        9 +const read = (...lines: string[]) => analyzeCsv([HEADER, ...li
+          +nes].join("\n"), "2026-12-25").records;                       
+       10 +const facts = (records: PreviewRecord[], showPrivate = true) =
+          +>                                                             
+       11 +  factsFor([{ id: "import-1", filename: "secret-name.csv", imp
+          +ortedAt: new Date("2026-12-25T18:00:00Z"), records }], showPri
+          +vate);                                                        
+       12 +                                                              
+       13 +const small = () => read(                                     
+       14 +  "12 Oak St,Tampa,FL,33602,200000,3,2,1500,County",          
+       15 +  "12 Oak St,Tampa,FL,33602,260000,3,2,1500,Agent",           
+       16 +  "40 Pine Ave,Tampa,FL,33602,310000,4,3,2100,County",        
+       17 +  "7 Elm Ct,Austin,TX,78701,,2,1,900,Agent",                  
+       18 +);                                                            
+       19 +/** Settles the price of 12 Oak St, as a reviewer would. */   
+       20 +function decided() {                                          
+       21 +  const records = small();                                    
+       22 +  let id = 0;                                                 
+       23 +  for (const r of records) for (const i of r.issues) {        
+       24 +    i.id = String(++id);                                      
+       25 +    if (i.code === "price_conflict") i.decision = { id, action
+          +: "approve", value: "200000", by: "Priya Shah on duty", at: "2
+          +026-12-24T15:00:00.000Z", note: "Called the seller on Dec 1, 2
+          +026. Ask Bob." };                                             
+       26 +  }                                                           
+       27 +  return records;                                             
+       28 +}                                                             
+       29 +type Found = { matching: { homes: number }; listed: { address?
+          +: string; ref: string; price?: unknown }[]; error?: string; le
+          +ft_out_because_price_is_undecided_or_unknown?: number };      
+       30 +const find = (f: Facts, args: object) => lookUp(f, "find_homes
+          +", args) as Found;                                            
+       31 +const named = (f: Facts, args: object) => find(f, args).listed
+          +.map((h) => h.address);                                       
+       32 +                                                              
+       33 +describe("what the assistant is told", () => {                
+       34 +  it("gives the same homes, scores and open questions as the p
+          +ages, for the whole sample", () => {                          
+       35 +    const { records } = analyzeCsv(readFileSync("data/messy-pr
+          +operties.csv", "utf8"), "2026-12-25");                        
+       36 +    const homes = savedHomes([{ id: "a", records }]);         
+       37 +    const told = overview(facts(records));                    
+       38 +    expect(told.homes).toBe(120);                             
+       39 +    expect(told.average_trust_score).toBe(Math.round(homes.red
+          +uce((n, h) => n + h.trust.score, 0) / 120));                  
+       40 +    expect(told.homes_by_trust).toEqual({ high: 68, fair: 51, 
+          +low: 1 });                                                    
+     … +101 lines (ctrl+o to expand)
+  ⎿  Created src/server/gemini.test.ts +106
+        1 +import { createServer, type Server } from "node:http";        
+        2 +import type { AddressInfo } from "node:net";                  
+        3 +import { afterAll, afterEach, beforeAll, beforeEach, describe,
+          + expect, it, vi } from "vitest";                              
+        4 +import { analyzeCsv } from "@/engine/analyze";                
+        5 +import { factsFor } from "@/engine/ask";                      
+        6 +import { answer, AskError } from "./gemini";                  
+        7 +                                                              
+        8 +/** Stands in for Google, so the real SDK runs without a key, 
+          +a cost or a network. */                                       
+        9 +type Sent = { model: string; store: boolean; tools: { name: st
+          +ring }[]; system_instruction: string; generation_config: { too
+          +l_choice: string }; input: Record<string, unknown>[] };       
+       10 +let server: Server;                                           
+       11 +let sent: Sent[] = [];                                        
+       12 +let answers: ((body: Sent) => [number, unknown])[] = [];      
+       13 +const says = (text: string) => (): [number, unknown] => [200, 
+          +{ id: "x", status: "completed", steps: [{ type: "thought", sig
+          +nature: "sig" }, { type: "model_output", content: [{ type: "te
+          +xt", text }] }] }];                                           
+       14 +const looksUp = (name: string, args: object) => (): [number, u
+          +nknown] => [200, { id: "x", status: "requires_action", steps: 
+          +[{ type: "thought", signature: "keep-me" }, { type: "function_
+          +call", id: "call-1", name, arguments: args }] }];             
+       15 +const fails = (status: number, error: object = {}) => (): [num
+          +ber, unknown] => [status, { error: { message: "internal detail
+          +", ...error } }];                                             
+       16 +                                                              
+       17 +const KEY = "test-key-that-must-not-leak";                    
+       18 +const log = vi.spyOn(console, "error").mockImplementation(() =
+          +> {});                                                        
+       19 +beforeAll(async () => {                                       
+       20 +  server = createServer((req, res) => {                       
+       21 +    let body = "";                                            
+       22 +    req.on("data", (d) => (body += d)).on("end", () => {      
+       23 +      sent.push(JSON.parse(body));                            
+       24 +      const [status, reply] = (answers.length > 1 ? answers.sh
+          +ift()! : answers[0])(sent.at(-1)!);                           
+       25 +      res.writeHead(status, { "content-type": "application/jso
+          +n" }).end(JSON.stringify(reply));                             
+       26 +    });                                                       
+       27 +  });                                                         
+       28 +  await new Promise<void>((done) => server.listen(0, "127.0.0.
+          +1", done));                                                   
+       29 +  vi.stubEnv("GOOGLE_GEMINI_BASE_URL", `http://127.0.0.1:${(se
+          +rver.address() as AddressInfo).port}`);                       
+       30 +});                                                           
+       31 +beforeEach(() => { vi.stubEnv("GEMINI_API_KEY", KEY); });     
+       32 +afterEach(() => { sent = []; answers = []; log.mockClear(); })
+          +;                                                             
+       33 +afterAll(() => { server.close(); vi.unstubAllEnvs(); });      
+       34 +                                                              
+       35 +const { records } = analyzeCsv("address,city,state,zip,list_pr
+          +ice,beds,baths,sqft,source\n12 Oak St,Tampa,FL,33602,200000,3,
+          +2,1500,County", "2026-12-25");                                
+       36 +const facts = factsFor([{ id: "i", filename: "f.csv", imported
+          +At: new Date(), records }], true);                            
+       37 +const ask = (...texts: string[]) => answer(texts.map((text, i)
+          + => ({ role: i % 2 === 0 ? "user" as const : "assistant" as co
+          +nst, text })), facts, "all");                                 
+       38 +const problem = (promise: Promise<string>) => promise.then(() 
+          +=> "answered", (e) => (e instanceof AskError ? e.problem : e))
+          +;                                                             
+       39 +                                                              
+       40 +describe("talking to Gemini", () => {                         
+     … +66 lines (ctrl+o to expand)
+  ⎿  Created src/db/ask.test.ts +154
+        1 +import { randomUUID } from "node:crypto";                     
+        2 +import { createServer, type Server } from "node:http";        
+        3 +import type { AddressInfo } from "node:net";                  
+        4 +import { Client } from "pg";                                  
+        5 +import { afterAll, beforeAll, describe, expect, it, vi } from 
+          +"vitest";                                                     
+        6 +import { POST } from "@/app/api/ask/route";                   
+        7 +import { trustedHomes } from "@/engine/trust";                
+        8 +import { COOKIE, createSession } from "@/server/access";      
+        9 +import { migrate } from "../../scripts/migrate.mjs";          
+       10 +import { getPool } from "./client";                           
+       11 +import { saveAnswer } from "./decisions";                     
+       12 +import { loadImport, saveImport } from "./imports";           
+       13 +import { rollBackImport } from "./rollback";                  
+       14 +                                                              
+       15 +const database = process.env.TEST_DATABASE_URL;               
+       16 +if (!database && process.env.CI) throw new Error("TEST_DATABAS
+          +E_URL is required in CI.");                                   
+       17 +if (database && !["localhost", "127.0.0.1"].includes(new URL(d
+          +atabase).hostname)) {                                         
+       18 +  throw new Error("Database tests only run against a local dat
+          +abase.");                                                     
+       19 +}                                                             
+       20 +const KEY = "test-key-that-must-not-leak";                    
+       21 +const HEADER = "address,city,state,zip,list_price,beds,baths,s
+          +qft,source\n";                                                
+       22 +vi.stubEnv("VERIDEX_PASSCODE", "a passcode only for tests");  
+       23 +                                                              
+       24 +describe.skipIf(!database)("asking about saved records", () =>
+          + {                                                            
+       25 +  const name = `veridex_test_${randomUUID().replaceAll("-", ""
+          +)}`;                                                          
+       26 +  let admin: Client;                                          
+       27 +  let db: Client;                                             
+       28 +  let google: Server;                                         
+       29 +  let tampa = "";                                             
+       30 +  /** What was sent to Google for the last question, as text. 
+          +*/                                                            
+       31 +  let sent = "";                                              
+       32 +  /** The stand-in looks up the address, then repeats what it 
+          +was told. */                                                  
+       33 +  beforeAll(async () => {                                     
+       34 +    vi.spyOn(console, "error").mockImplementation(() => {});  
+       35 +    google = createServer((req, res) => {                     
+       36 +      let body = "";                                          
+       37 +      req.on("data", (d) => (body += d)).on("end", () => {    
+       38 +        sent += body;                                         
+       39 +        const last = JSON.parse(body).input.at(-1);           
+       40 +        const step = last.type === "function_result"          
+     … +114 lines (ctrl+o to expand)
+  ⎿  (timeout 2m 50s)
+
+⏺ The tests exposed a crash from an odd sort value and a wrong expectation of
+  mine (100 − 25 − 7 is 68, which is Low); I'm fixing both, then running all
+  suites and browser checks against a stand-in for Google. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      T=postgresql://postgr…)
+  ⎿  import { spawn } from "node:child_process";
+     import { mkdtempSync, writeFileSync } from "node:fs";
+     import path from "node:path";
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated src/engine/ask.ts +2 -2
+      241    // A home with no trusted price may still belong in the answ
+           er, so its absence is not silent.
+      242    const unpriced = found === before ? 0 : before.filter((h) =>
+            price(h) === null).length;
+      243 
+      244 -  const order: Record<string, (a: HomeFacts, b: HomeFacts) => 
+          -number> = {                                                   
+      244 +  const order: Record<(typeof SORTS)[number], (a: HomeFacts, b
+          +: HomeFacts) => number> = {                                   
+      245      lowest_score: (a, b) => a.trust_score - b.trust_score,
+      246      highest_score: (a, b) => b.trust_score - a.trust_score,
+      247      lowest_price: (a, b) => (price(a) ?? Infinity) - (price(b)
+            ?? Infinity) || 0,
+      248      highest_price: (a, b) => (price(b) ?? -Infinity) - (price(
+           a) ?? -Infinity) || 0,
+      249      most_unresolved: (a, b) => b.unresolved.length - a.unresol
+           ved.length,
+      250    };
+      251 -  const sorted = [...found].sort(order[asText(args.sort)] ?? o
+          -rder.lowest_score);                                           
+      251 +  const sorted = [...found].sort(order[SORTS.find((s) => s ===
+          + args.sort) ?? "lowest_score"]);                              
+      252    const prices = found.flatMap((h) => price(h) ?? []);
+      253    const limit = Math.min(LIMITS.ask.homes, Math.max(1, Math.fl
+           oor(asNumber(args.limit)) || 10));
+      254    return {
+  ⎿  Updated src/engine/ask.test.ts +1 -1
+      80    it("explains one home: every value, every lost point, and wha
+          t each record says", () => {
+      81      const f = facts(small());
+      82      const home = lookUp(f, "get_home", { home: "12 Oak St, Tamp
+          a, FL" });
+      83 -    expect(home).toMatchObject({ address: "12 Oak St", trust: "
+         -fair", sources: ["County", "Agent"] });                        
+      83 +    expect(home).toMatchObject({ address: "12 Oak St", trust_sc
+         +ore: 68, trust: "low", sources: ["County", "Agent"] });        
+      84      expect(JSON.stringify(home)).toContain("disagree on price: 
+          $200,000, $260,000");
+      85      expect(home).toMatchObject({ unresolved: [{ field: "list_pr
+          ice", records_say: [{ source: "County", value: 200000 }, { sour
+          ce: "Agent", value: 260000 }] }] });
+      86      const { ref } = find(f, { address: "12 Oak St" }).listed[0]
+          ;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The key stays out of the browser files and all five browser checks pass, but
+  one guard rejects this read-only route, so I'm allowing it by name and
+  checking that it can't write. I'll review the screens next. · summary
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ The panel looks good apart from two fixes: the chat should close itself on
+  phones so home links don't open the page behind it, and the links need to
+  follow the answer's order. I'll then rerun everything, commit, and push. 
+  · summary
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+⏺ My edit script stopped partway because its text matched in three places, so
+  nothing was committed. I'm applying the remaining two edits and running the
+  same gate again.
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      T=postgresql://postgr…)
+  ⎿        Tests  79 passed (79)
+           Tests  343 passed (343)
+     ask: 55 ok
+     … +24 lines (ctrl+o to expand)
+  ⎿  Updated src/server/access.test.ts +9 -1
+      111    });
+      112 
+      113    it("covers every route that can write, including ones added 
+           later", () => {
+      114 -    const open = ["src/app/api/imports/preview/route.ts", "src
+          -/app/api/session/route.ts"]; // Neither one stores anything.  
+      114 +    const open = ["src/app/api/imports/preview/route.ts", "src
+          +/app/api/session/route.ts", "src/app/api/ask/route.ts"]; // No
+          +ne of them stores anything.                                   
+      115      const routes = globSync("src/app/**/route.ts").map((f) =>
+           f.replaceAll("\\", "/"));
+      116      expect(routes.length).toBeGreaterThan(4);
+      117      for (const file of routes.filter((f) => !open.includes(f))
+           ) {
+     ...
+      120      }
+      121      for (const file of globSync("src/**/*.{ts,tsx}")) expect(r
+           eadFileSync(file, "utf8"), file).not.toMatch(/^\s*["']use serv
+           er["']/m);
+      122    });
+      123 +                                                              
+      124 +  it("gives the assistant nothing that can write", () => {    
+      125 +    const [route, gemini, engine] = ["src/app/api/ask/route.ts
+          +", "src/server/gemini.ts", "src/engine/ask.ts"].map((f) => rea
+          +dFileSync(f, "utf8"));                                        
+      126 +    const fromDatabase = [...route.matchAll(/import \{([^}]*)\
+          +} from "@\/db\//g)].flatMap((m) => m[1].split(",").map((n) => 
+          +n.trim()));                                                   
+      127 +    expect(fromDatabase).toEqual(["getPool", "loadImport", "ty
+          +pe SavedImport", "loadForQuality"]);                          
+      128 +    expect(route).not.toMatch(/\.(query|connect)\(/);         
+      129 +    for (const code of [gemini, engine]) expect(code).not.toMa
+          +tch(/@\/db\/|from "pg"|\.query\(/);                           
+      130 +  });                                                         
+      131  });
+  ⎿  (timeout 4m 40s)
+
+⏺ All 422 tests pass and it's pushed. Next I'm checking the live site, CI, and
+  whether the key is in Vercel yet (by name only).
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Ask Veridex is live at https://veridex-green-pi.vercel.app (commit bfc20ec),
+  but it can't answer questions until you add your key. For now it says "Ask
+  Veridex is not set up on this site yet." There was no chatbot in the project,
+  so I built one: a button at the bottom right of every page.
+
+  Add your key
+
+  Don't paste the key into this chat.
+
+  On your computer
+  1. In your own terminal, run nano ~/Desktop/veridex/.env.local.
+  2. Add the line GEMINI_API_KEY=your-key, with no quotes or spaces, then save.
+  3. Restart npm run dev.
+
+  Git ignores this file. vercel env pull overwrites it, so you'd need to add the
+  line again after a pull.
+
+  In Vercel
+  1. Open the veridex project, then Settings → Environment Variables.
+  2. Add GEMINI_API_KEY with your key as the value. Choose Production only and
+     mark it Sensitive.
+  3. Go to Deployments, open the ⋯ menu on the newest one and choose Redeploy.
+     The key only takes effect after this.
+
+  How it works
+
+  - Model: gemini-3.8-flash, with gemini-3.5-flash-lite as backup. Google lists
+    both as free of charge.
+  - Answers: they come from your saved records, decisions, source metrics and
+    existing trust scores, with links to the homes named. It remembers the
+    conversation, and each saved home has an "Ask about this home" button.
+  - Read-only: Gemini can only use three lookups, and none of them can change
+    anything.
+  - Privacy: until the site is unlocked, it isn't given addresses or prices,
+    except on an import's own page. Reviewer names and notes are never sent.
+  - Errors: a missing or wrong key, used-up quota and outages each show a clear
+    message.
+
+  Testing
+
+  All 422 tests and CI pass, and the key name doesn't appear in the live site's
+  browser code. I tested the chat against a stand-in for Google, so no real 
+  Gemini answer has been checked yet.
+
+  Before you rely on it
+
+  - Google can use free-tier data: it may use questions and records to improve
+    its products, and people may read them. That's fine for the sample data, but
+    use a paid key for real private listings. The chat tells visitors their
+    questions and records go to Google.
+  - Shared daily limit: all visitors share your free quota. I capped each
+    visitor at about 20 questions per 10 minutes.
+
+  Tell me once you've redeployed, and I'll check real answers against your saved
+  data.
+
+✻ Churned for 11m 23s · done 5:14 PM
+
+※ recap: You're adding a Gemini-powered Ask Veridex chatbot to Veridex; it's live at https://veridex-green-pi.vercel.app but can't answer yet. Next, add GEMINI_API_KEY to Vercel Production and redeploy, then tell me so I can check real answers.
+
+❯ The live Ask Veridex chatbot displays "Ask Veridex is not set up correctly on 
+  this site" even after I added GEMINI_API_KEY in Vercel and redeployed.        
+  Diagnose the exact cause. Check the production deployment, environment        
+  variable availability, API route configuration, Gemini SDK integration, model 
+  name and server logs. Do not expose or print the API key. Do not modify       
+  production database records. Fix the issue, run tests, and tell me exactly    
+  what I need to do next.                                                       
+
+⏺ That message narrows it down: it only appears when the site has a key and
+  Google rejects it (401, 403, or "API key not valid"). I'll trigger it once on
+  the live site and read the matching server log for the exact status.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Google rejected the key with API_KEY_INVALID, so it reaches production but the
+  value isn't recognised. I'm checking the key's shape without viewing its
+  value, and testing the model name and SDK separately. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The Vercel value for GEMINI_API_KEY is 14 characters and contains "GEMINI", so
+  the name may have been pasted in as the value. I'm confirming that and adding
+  a log hint so production can flag the same mistake without revealing the
+  value. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      T=postgresql://postgr…)
+  ⎿  Development value is the variable name itself: true
+     8e1643f9081e
+     veridex-test-db
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated src/server/gemini.ts +13
+      26  export async function answer(turns: Turn[], facts: Facts, scope
+          : "all" | "import"): Promise<string> {
+      27    const key = apiKey();
+      28    if (!key) throw new AskError("not configured");
+      29 +  const mistake = mistakeIn(key);                              
+      30 +  if (mistake) {                                               
+      31 +    console.error("GEMINI_API_KEY cannot be used:", mistake);  
+      32 +    throw new AskError("bad key");                             
+      33 +  }                                                            
+      34    const ai = new GoogleGenAI({ apiKey: key });
+      35    const system = instructions(facts, scope);
+      36    const deadline = Date.now() + TOTAL_MS;
+     ...
+      74    }
+      75  }
+      76 
+      77 +/** What was pasted instead of a key, for the server log. It de
+         +scribes the value and never repeats it. */                     
+      78 +function mistakeIn(key: string): string | null {               
+      79 +  if (key === "GEMINI_API_KEY") return "its value is its own na
+         +me. Paste the key from Google AI Studio as the value.";        
+      80 +  if (key.includes("=")) return "its value contains '='. Paste 
+         +only the key, without the name.";                              
+      81 +  if (!/^[\w.-]+$/.test(key)) return "its value has quotes, spa
+         +ces or other characters that keys do not have.";               
+      82 +  return null;                                                 
+      83 +}                                                              
+      84 +                                                               
+      85  function problemOf(error: unknown): Problem {
+      86    const { status, body } = error as { status?: number; body?: u
+          nknown };
+      87    const details = typeof body === "string" ? body : "";
+  ⎿  Updated src/server/gemini.test.ts +11
+       96      expect(sent).toHaveLength(0);
+       97    });
+       98 
+       99 +  it("says in the log what was pasted instead of a key, withou
+          +t repeating it or calling Google", async () => {              
+      100 +    for (const [value, hint] of [["GEMINI_API_KEY", "its own n
+          +ame"], ["GEMINI_API_KEY=abc123", "'='"], ['"abc123"', "quotes"
+          +], ["abc 123", "spaces"], ["••••••", "other characters"]]) {  
+      101 +      log.mockClear();                                        
+      102 +      vi.stubEnv("GEMINI_API_KEY", value);                    
+      103 +      expect(await problem(ask("Hi")), value).toBe("bad key");
+      104 +      expect(log.mock.calls.flat().join(" ")).toContain(hint);
+      105 +      expect(log.mock.calls.flat().join(" ")).not.toMatch(/abc
+          +|123|•/);                                                     
+      106 +    }                                                         
+      107 +    expect(sent).toHaveLength(0);                             
+      108 +  });                                                         
+      109 +                                                              
+      110    it("logs the kind of problem, but never the key, the questio
+           n or Google's message", async () => {
+      111      answers = [fails(503)];
+      112      await problem(ask("Is 12 Oak St haunted?"));
+  ⎿  Updated README.md +3 -1
+      139  The key, `GEMINI_API_KEY`, is read only on the server. To set
+           it up, create a key at https://aistudio.google.com/apikey, the
+           n:
+      140 
+      141  - **Locally:** add the line `GEMINI_API_KEY=` followed by the
+           key to `.env.local`, and restart `npm run dev`.
+      142 -- **On Vercel:** add it in **Settings → Environment Variables*
+          -* for Production, as a sensitive variable, and redeploy.      
+      142 +- **On Vercel:** in **Settings → Environment Variables**, put 
+          +`GEMINI_API_KEY` in the name box and the key itself in the val
+          +ue box, for Production, as a sensitive variable. Then redeploy
+          +.                                                             
+      143 
+      144 +If the chat says it is not set up correctly, Google refused th
+          +e key. The log in Vercel says why, without showing the key.   
+      145 +                                                              
+      146  Without a key, the chat says it is not set up, and everything
+           else works.
+      147 
+      148  On the free tier, Google may use what is sent to improve its p
+           roducts, and people may read it. Reviewers' and uploaders' nam
+           es, review notes and original files are never sent. Addresses
+           and prices are, once the reader may see them, so use a paid ke
+           y before saving real listings that should stay private.
+  ⎿  (timeout 4m 50s)
+
+⏺ Production's own log confirms the cause. I'm just waiting for CI to finish.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The value saved in Vercel is the text GEMINI_API_KEY, not your actual key. The
+  variable's name was entered in the value box too, so Google rejects it with
+  400 API_KEY_INVALID. Only you can fix this, because I don't have your key.
+
+  What to do next
+
+  Don't paste the key into this chat.
+
+  1. Open https://aistudio.google.com/apikey and use the copy button next to
+     your key. It's a long string of random-looking characters, not the words
+     GEMINI_API_KEY.
+  2. In Vercel, open veridex → Settings → Environment Variables.
+  3. Edit the Production GEMINI_API_KEY. Leave the name as it is, and replace
+     the value with the key you copied, with no quotes or spaces. If it won't
+     let you edit, delete it and add it again.
+  4. Do the same for the Development one, which has the same mistake.
+  5. Go to Deployments, open the ⋯ menu on the newest one and choose Redeploy.
+  6. Tell me when it's done, and I'll test real answers on the live site.
+
+  To use the chat on your computer too, add the key to .env.local; it isn't
+  there yet.
+
+  What I checked
+
+  ┌──────────────────┬──────────────────────────────────────────────────────┐
+  │      Check       │                        Result                        │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ Production       │ Healthy, and running the latest code                 │
+  │ deployment       │                                                      │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ Environment      │ Reaches the live site, but holds the wrong value     │
+  │ variable         │                                                      │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ API route        │ Works: it loads your records and calls Google        │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ Gemini SDK       │ Works: Google replies, and the only complaint is the │
+  │                  │  key                                                 │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ Model name       │ gemini-3.8-flash matches Google's docs, but can't be │
+  │                  │  tested until there's a valid key                    │
+  ├──────────────────┼──────────────────────────────────────────────────────┤
+  │ Server logs      │ 400, invalid key, on every attempt                   │
+  └──────────────────┴──────────────────────────────────────────────────────┘
+
+  What I changed
+
+  The server log now says what's wrong with a badly pasted key, without ever
+  showing the value. That's how I confirmed the Production mistake, since Vercel
+  hides that value from me. This is live as commit b3d8e1d; all 423 tests and
+  CI pass. I didn't change any production database records.
+
+✻ Churned for 2m 50s · done 5:25 PM
+
+※ recap: Goal: get the Ask Veridex chatbot answering on https://veridex-green-pi.vercel.app. Next, paste your real Google AI Studio key as the GEMINI_API_KEY value in Vercel, redeploy, then tell me so I can test live answers.
+
+❯ Investigate why Ask Veridex works when accessed through                       
+  https://veridex-green-pi.vercel.app/?utm_source=chatgpt.com but fails when    
+  accessed through the normal Vercel                                            
+  URLhttps://veridex-2bc8zez1o-riddhi-sabanes-projects.vercel.app/. Compare the 
+  actual deployment IDs, production aliases, environment variables, redirects,  
+  API requests and server logs. Determine the exact cause. Do not expose        
+  secrets or modify production data. Fix it if possible, run tests, and report  
+  the root cause.                                                               
+
+⏺ The second address contains a deployment ID (2bc8zez1o), so it may be a frozen
+  older build rather than your live site. I'll compare the two directly instead
+  of assuming that.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The normal address already returns real Gemini answers and the parameter
+  changes nothing, while the other address is an older deployment behind a
+  Vercel login. I'll make the same request through that login, pull the logs for
+  both deployments, test more answers, and run the tests. · summary
+
+  Searched for 1 pattern, did not run 1 other call (ctrl+o to expand)
+  ⎿  $ cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi-Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad; A=https://veridex-green-pi.vercel.app; O=https://veridex-2bc8zez1o-riddhi-sabanes-projects.vercel.app; T=postgresql://postgres@localhost:54329; v() { npx --ye…
+  ⎿  1 action blocked by auto mode
+     │ Auto mode: Auto mode paused this call because it needs a fact to judge it. No part of it ran, including any file writes or edits in it. This is not a denial: auto mode hasn't decided yet, so sending it again do…
+
+⏺ I paused the vercel curl lookup because it could create a login-bypass token
+  and change a security setting you didn't ask me to touch. I'm skipping that
+  step and will answer the question from the old deployment's logs instead. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The live answers are right; even the 32 lost points add up. The log query came
+  back empty, though, so I'm checking why rather than treating that as "no
+  errors".
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ The second address isn't your normal URL. It's a frozen copy of an older 
+  deployment, built before you corrected the key. Your real site works, and the
+  ?utm_source=chatgpt.com part makes no difference.
+
+  ┌────────────┬─────────────────────────────┬───────────────────────────────┐
+  │            │ veridex-green-pi.vercel.app │ veridex-2bc8zez1o-…vercel.app │
+  ├────────────┼─────────────────────────────┼───────────────────────────────┤
+  │ Deployment │ dpl_CR43C9o7… (current)     │ dpl_7XPjyLq8… (two production │
+  │  ID        │                             │  builds behind)               │
+  ├────────────┼─────────────────────────────┼───────────────────────────────┤
+  │ Built      │ 5:28 PM, after the key fix  │ 5:20 PM, before it            │
+  │ (Eastern)  │                             │                               │
+  ├────────────┼─────────────────────────────┼───────────────────────────────┤
+  │ Redirect   │ None, with or without the   │ To a Vercel login; it only    │
+  │            │ parameter                   │ opens if you're signed in     │
+  ├────────────┼─────────────────────────────┼───────────────────────────────┤
+  │ Chat       │ 200, real answer            │ 401 at the login without      │
+  │ request    │                             │ signing in                    │
+  ├────────────┼─────────────────────────────┼───────────────────────────────┤
+  │ Server log │ Questions answered          │ Google rejects the key (400), │
+  │            │                             │  most recently at 5:36 PM     │
+  └────────────┴─────────────────────────────┴───────────────────────────────┘
+
+  Vercel gives every deployment its own permanent address and locks in the
+  environment variables it had at the time. Your corrected key only applies to
+  deployments made after you changed it, so the old address will keep failing.
+
+  What to do
+
+  - Use and share only https://veridex-green-pi.vercel.app. It always points to
+    the newest production deployment. Vercel's Visit button may open a
+    deployment-specific address instead.
+  - Nothing needs fixing in the code, so I didn't change or deploy anything. The
+    old copy can't be updated, only ignored or deleted in Vercel.
+
+  Real answers now checked
+
+  I asked the live site six questions, and all were answered in 1 to 3 seconds:
+  - The figures matched your data: 120 homes, with one low-trust home in
+    Houston. It also explained all 32 points that home lost.
+  - Follow-up questions worked.
+  - It kept the address and price hidden, wouldn't approve or delete anything,
+    and wouldn't predict prices.
+
+  All 423 tests pass, and I didn't change any production data.
+
+  One thing to watch
+
+  Google's main model, gemini-3.8-flash, returned "unavailable" (503) 11 times
+  between 5:31 and 5:39 PM. The backup, gemini-3.5-flash-lite, answered all of
+  my questions, so visitors wouldn't notice. If both are down at once, the chat
+  asks people to try again in a moment.
+
+  I can add a third free model as an extra backup before your demo if you'd
+  like.
+
+✻ Cooked for 2m 1s · done 5:40 PM
+
+※ recap: Veridex, your messy-property-data app, is live with Ask Veridex now giving real answers at https://veridex-green-pi.vercel.app. Next, send the video walkthrough link for README.md and conversation link for docs/AI_LOG.md before 7:23 PM Eastern; also decide on adding a third backup Gemini model.
+
+❯ Find where the Veridex shared unlock passcode is configured. Tell me the      
+  exact file or environment-variable name and how I can retrieve or reset it    
+  securely. Do not print the actual passcode or expose any secrets.             
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The passcode is in an environment variable called VERIDEX_PASSCODE. It isn't
+  in the code: src/server/access.ts (line 13) only reads the variable, and
+  .env.local has never been committed to Git.
+
+  ┌─────────────────────────────────────────────────┬───────────────────────┐
+  │                      Where                      │        Used by        │
+  ├─────────────────────────────────────────────────┼───────────────────────┤
+  │ Vercel → veridex → Settings → Environment       │ The live site         │
+  │ Variables → Production                          │                       │
+  ├─────────────────────────────────────────────────┼───────────────────────┤
+  │ The same page → Development                     │ The copy pulled to    │
+  │                                                 │ your computer         │
+  ├─────────────────────────────────────────────────┼───────────────────────┤
+  │ ~/Desktop/veridex/.env.local, line 6            │ The app on your       │
+  │                                                 │ computer              │
+  └─────────────────────────────────────────────────┴───────────────────────┘
+
+  I set the Production and Development passcodes to different random values, so
+  the one in .env.local won't unlock the live site.
+
+  Retrieve the live passcode
+
+  1. In Vercel, open veridex → Settings → Environment Variables.
+  2. Find VERIDEX_PASSCODE for Production and use the eye icon to reveal it, or
+     copy it from there.
+  3. Save it in a password manager, then paste it into the unlock box on the
+     live site.
+
+  Reset it
+
+  1. In your own terminal, run this to copy a new random passcode without
+     showing it:
+  openssl rand -base64 24 | tr -d '\n' | pbcopy
+  2. Paste it into your password manager.
+  3. In Vercel, edit the Production VERIDEX_PASSCODE, paste it as the value and
+     save. It must be at least 16 characters, or the site becomes read-only.
+  4. Go to Deployments, open the ⋯ menu on the newest one and choose Redeploy.
+     The old passcode works until this finishes.
+  5. Unlock https://veridex-green-pi.vercel.app with the new passcode to check
+     it.
+
+  A reset signs everyone out of the live site but doesn't affect saved data. You
+  only need one if the passcode is lost or may have been shared.
+
+  Keep it private: don't paste it into this chat, and don't reveal it on screen
+  while recording your video. For the recording, unlock the site beforehand; it
+  stays unlocked in that browser for 12 hours.
+
+✻ Cooked for 19s · done 5:54 PM
+
+❯ can u paste the passscode here right in this chat                             
+
+⏺ I'd rather not: you're planning to link this conversation in your AI log, so
+  anyone who reads it could unlock the live site and change your data. You can
+  get the passcode without it ever appearing here.
+
+  Quickest way: run this in your own terminal. It copies the live passcode
+  straight to your clipboard without showing it:
+
+  cd ~/Desktop/veridex && npx vercel env run -e production -- sh -c 'printf %s 
+  "$VERIDEX_PASSCODE" | pbcopy'
+
+  Then open https://veridex-green-pi.vercel.app/map, scroll to the passcode box
+  below the map, paste with ⌘V and choose Unlock.
+
+  I haven't run this exact command. If the paste comes up empty, use the Vercel
+  website instead: veridex → Settings → Environment Variables → VERIDEX_PASSCODE
+  (Production), then click the eye icon.
+
+  Once it's unlocked, that browser stays unlocked for 12 hours, which covers
+  recording your video. If reviewers need the passcode, send it to them
+  privately, not in the README or the video.
+
+✻ Brewed for 7s · done 5:56 PM
+❯ The passcode I copied from Vercel is being rejected by the live Veridex       
+  website. Please diagnose why. Check which environment variable the unlock     
+  feature actually reads, whether the Production value matches the deployed     
+  configuration, and whether the latest deployment has picked up the correct    
+  value. Do not print or expose the passcode or any secrets. Do not modify      
+  production data. Tell me exactly how to fix it.                               
+
+⏺ I'll test the real thing: send the Production value to the live unlock
+  endpoint without displaying it, and compare it with the other places a
+  passcode could have been copied from.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The Production value matches the Development one in .env.local, so I suspect
+  vercel env run lets the local file override Production. I'm testing it from a
+  folder without .env.local next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Confirmed. This time I'm testing the corrected command before giving it to
+  you.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The command I gave you copied the wrong passcode. That was my mistake: I 
+  hadn't tested it. The live site is working correctly, and you don't need to
+  reset or redeploy anything.
+
+  Why it was rejected
+
+  There are two passcodes, one for Production and one for Development. vercel 
+  env run -e production should give the Production one, but when it runs inside
+  the project folder, your local .env.local file overrides it. So it copied the
+  Development passcode, which the live site rejects. Copying the Development row
+  on Vercel's website would cause the same error.
+
+  ┌───────────────────────────────┬─────────────────────────────────────────┐
+  │             Check             │                 Result                  │
+  ├───────────────────────────────┼─────────────────────────────────────────┤
+  │ Variable the unlock feature   │ VERIDEX_PASSCODE, the right one         │
+  │ reads                         │                                         │
+  ├───────────────────────────────┼─────────────────────────────────────────┤
+  │ Passcode my command copied    │ Development; the live site rejects it   │
+  │                               │ (401)                                   │
+  ├───────────────────────────────┼─────────────────────────────────────────┤
+  │ Actual Production passcode    │ The live site accepts it (200)          │
+  ├───────────────────────────────┼─────────────────────────────────────────┤
+  │ Latest deployment             │ Already has the correct value           │
+  └───────────────────────────────┴─────────────────────────────────────────┘
+
+  How to fix it
+
+  Run this in your own terminal. It works from a temporary folder, so your local
+  file can't interfere:
+
+  cd ~/Desktop/veridex && d=$(mktemp -d) && mkdir "$d/.vercel" && cp
+  .vercel/project.json "$d/.vercel/" && (cd "$d" && npx vercel env run -e
+  production -- sh -c 'printf %s "$VERIDEX_PASSCODE" | pbcopy'); rm -rf "$d"
+
+  Then:
+  1. Open https://veridex-green-pi.vercel.app/map and scroll to the passcode box
+     below the map.
+  2. Clear anything your browser filled in, because it may have saved the wrong
+     passcode.
+  3. Paste with ⌘V and choose Unlock.
+
+  I tested the same steps with the copy replaced by a live unlock check, and the
+  site accepted the value. If you see "Too many wrong passcodes", wait ten
+  minutes and try again.
+
+  Or use Vercel's website: go to Settings → Environment Variables and copy
+  VERIDEX_PASSCODE from the row marked Production, not Development.
+
+  Related problem in the README
+
+  The README's steps for updating the production database use the same kind of
+  command, so they would point to your development database instead. A built-in
+  check stops the update if the database doesn't match the one you name, and
+  I've never run those steps on production. I didn't change any data or code
+  this time. Do you want me to correct those README steps?
+
+✻ Cooked for 1m 11s · done 5:59 PM
+
+❯ cd ~/Desktop/veridex && d=$(mktemp -d) && mkdir "$d/.vercel" && cp            
+  .vercel/project.json "$d/.vercel/" && (cd "$d" && npx vercel env run -e       
+  production -- sh -c 'printf %s "$VERIDEX_PASSCODE" | pbcopy'); rm -rf "$d"    
+
+⏺ I'll run it for you, then check that what's on your clipboard unlocks the live
+  site, without showing it.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The correct live passcode is now on your clipboard. I checked it against the
+  live site, which accepted it, and it was never displayed here.
+
+  1. Open https://veridex-green-pi.vercel.app/map and scroll to the passcode box
+     below the map.
+  2. Clear anything already in the box, paste with ⌘V and choose Unlock.
+  3. Save it in your password manager before you copy anything else, because the
+     next copy replaces it.
+
+  If your browser offers to update a saved password for this site, accept, so it
+  stops filling in the wrong one.
+
+  Be careful not to paste it into this chat. Once you've saved it, copy
+  something else to clear it from your clipboard.
+
+✻ Cooked for 9s · done 6:02 PM
+
+❯ can u copy it again to my clipboard pls                                       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Done. The live passcode is on your clipboard again, and the live site just
+  accepted it.
+
+  Paste it with ⌘V into the passcode box at
+  https://veridex-green-pi.vercel.app/map (below the map), then save it in your
+  password manager so you don't need to copy it again.
+
+✻ Crunched for 8s · done 6:05 PM
+
+❯ it still says passcode not right                                              
+
+⏺ The site accepts this passcode when I send it directly, so something differs
+  between that and your browser. I'll check whether your clipboard still holds
+  it, then paste it into the real unlock box in a clean Chrome. I'll also check
+  whether a local copy of the app is running, since that uses the other
+  passcode.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Your clipboard no longer holds the passcode; it has been overwritten by
+  something else, so I'm re-copying it and testing it through the real unlock
+  box. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ You pasted the website address instead of the passcode. Copying the link from
+  my message replaced the passcode on your clipboard. The box only shows dots,
+  so you couldn't tell. My steps caused that, because they had you open the link
+  after the passcode was copied.
+
+  I've copied the passcode again. This time I pasted it into the real unlock box
+  in a clean Chrome window, and it unlocked both the map and Data quality
+  pages.
+
+  Don't copy anything else until you've done this:
+  1. Go to the Veridex tab you already have open. If you need to open it, click
+     this link rather than copying it: https://veridex-green-pi.vercel.app/map
+  2. Click in the passcode box below the map, then press ⌘A and Delete to clear
+     it.
+  3. Press ⌘V, then choose Unlock. You should see "You can make changes."
+  4. Save the passcode in your password manager straight away.
+
+  If it's still rejected, check that the address bar starts with
+  veridex-green-pi.vercel.app, then tell me and I'll check your clipboard again.
+
+✻ Churned for 59s · done 6:06 PM
+
+❯ umm can u çopy it again to my clipboard                                       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ It's on your clipboard now, and the live site accepts it.
+
+  Before you copy anything else, go to your open Veridex tab, clear the passcode
+  box, press ⌘V and choose Unlock.
+
+  Then paste it into your password manager too. In the Mac Passwords app, click
+  +, enter veridex-green-pi.vercel.app as the website and paste it as the
+  password. After that you won't need to copy it from here again.
+
+✻ Baked for 8s · done 6:07 PM
+
+※ recap: Veridex is live, and you're unlocking it to record the demo: paste the copied passcode at https://veridex-green-pi.vercel.app/map. Waiting on you: approval to correct the production migration steps in README.md, the video link for README.md, and the conversation link for docs/AI_LOG.md.
+
+❯ Polish the Veridex README for a professional internship assessment            
+  submission, not a hackathon. Remove hackathon-specific language and position  
+  Veridex as a production-oriented property data intelligence platform built to 
+  solve real estate data-quality challenges. Strengthen the opening value       
+  proposition, add a concise technology stack section, and create an attractive 
+  Product Preview section using genuine screenshots of the actual application.  
+  Include the architecture diagram if available. Keep detailed architecture,    
+  security, testing, engineering decisions and known limitations. Verify all    
+  technical claims against the actual code, particularly Gemini fallback models 
+  and database migration instructions. Do not invent features or claim          
+  unverified functionality. Ensure the README is polished, recruiter-friendly   
+  and easy to navigate. Check all image paths and Markdown rendering, then      
+  commit and push the changes to GitHub. Do not expose secrets or modify        
+  production data.                                                              
+
+⏺ I'll start with the facts: what the README claims now, whether an architecture
+  diagram exists, and what the code actually does for the Gemini fallback and
+  migrations.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Your remote has a newer commit of your own (the video link), so I'm pulling it
+  in first and keeping it. With no architecture diagram in the repo, I'm
+  drawing one from the code, then testing the migration steps and capturing
+  screenshots from the app. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; git pull -q --ff-only && git log
+      --oneline -1; git show HEAD --stat | tail -3; git show HEAD -- README.md |
+      grep '^[+-]' | cut…)
+  ⎿  17dcfde Update README.md - added video walkthrough
+
+      README.md | 2 +-
+     … +40 lines (ctrl+o to expand)
+  ⎿  Updated README.md +1 -1
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+  ⎿  (timeout 1m 50s)
+
+⏺ The README's migration command can't run because Vercel hides the production
+  database address, though setting it by hand for a single command works, which
+  I've tested. I'm taking the screenshots next, from the live site with sample
+  data. · summary
+
+  Read 6 files, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ The screenshots look good apart from two that need retaking: the live chat
+  shot failed because both scripts shared a temp folder name, and the
+  trust-score shot cuts off a line at the top. I'll retake those while I write
+  the README. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      T=postgresql://postgr…)  ⎿  ok   quality
+     ok   a real answer
+     Which source is the least reliable, and why?
+     … +12 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     README.md
+  ⎿  (timeout 2m)
+
+  Read 2 files (ctrl+o to expand)
+
+⏺ The live answer matches the figures beside it, and I'm now checking the
+  README: its Markdown rendering, links, anchors, images, diagram, migration
+  steps in both shells, and the full test suite. · summary
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      T=postgresql://postgr…)
+  ⎿  200 https://github.com/sabaneriddhi/veridex/actions/workflows/ci.yml/b
+     adge.svg
+     200 https://veridex-green-pi.vercel.app
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated README.md +1 -1
+      329 
+      330  There are 423 automated tests. CI runs all of them, with lint,
+            type checks and a production build, on every push to `main`.
+      331 
+      332 -- **Rules engine.** Every cleaning rule, duplicate matching, a
+          -partment units, shifted and malformed rows, and unreadable fil
+          -es.                                                           
+      332 +- **Rules engine.** Cleaning rules, duplicate matching, apartm
+          +ent units, shifted and malformed rows, and unreadable files.  
+      333  - **An answer key.** Every value the engine keeps from the mes
+           sy sample is compared with the clean version of the same data,
+            leaving out disputed prices, and no mismatch is allowed.
+      334  - **Data it has never seen.** Tests invent files from real US
+           cities, corrupt them, and check that nothing untrue is trusted
+            and no two homes are merged. Run more with `UNSEEN_SEEDS=300
+           npx vitest run src/engine/unseen.test.ts`.
+      335  - **Real Postgres.** Files are saved through the real endpoint
+           . The tests check that every value reads back unchanged, that
+           a failed save leaves nothing behind, and that a file sent twic
+           e is stored once.
+  ⎿  … +6 files changed
+     docs/images/map.webp
+     docs/images/import.webp
+     docs/images/trust-score.webp
+     +3 more
+  ⎿  (timeout 2m 30s)
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Everything checks out, and the new migration steps work in both shells. The
+  diagram is correct but has crossing lines, so I'll simplify it, then commit,
+  push and look at the real GitHub page.
+
+⏺ Bash(cd /Users/riddhi/Desktop/veridex; L=/private/tmp/claude-501/-Users-riddhi
+      -Desktop-veridex/256ce63c-15e5-42d9-8ec0-2847e460f90d/scratchpad;
+      B=https://veridex-gre…)
+  ⎿  github renderer 200 tables 8 images 7 details 1 alert true
+     hackathon wording: none | words 3990 | problems: none
+      M README.md
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated README.md +16 -18
+      104  ## Architecture
+      105 
+      106  ```mermaid
+      107 -flowchart LR                                                  
+      107 +flowchart TB                                                  
+      108      browser["Browser"]
+      109 +    tiles["OpenFreeMap<br/>background map tiles"]             
+      110 
+      111      subgraph vercel["Next.js on Vercel"]
+      112          pages["Pages<br/>import, review, map, quality"]
+      112 -        api["API routes<br/>preview, save, decide, roll back, 
+          -export, ask"]                                                 
+      113 -        access["Passcode check<br/>on every route that stores 
+          -data"]                                                        
+      114 -        engine["Rules engine<br/>pure functions, no I/O"]     
+      115 -        lookups["Three read-only lookups<br/>over results in m
+          -emory"]                                                       
+      113 +        reads["Read-only routes<br/>preview, export, ask"]    
+      114 +        writes["Routes that store data<br/>save, decide, roll 
+          +back"]                                                        
+      115 +        access["Passcode check"]                              
+      116 +        engine["Rules engine<br/>cleaning, matching, trust, sc
+          +ores"]                                                        
+      117      end
+      118 
+      119 +    gemini["Google Gemini<br/>three read-only lookups"]       
+      120      db[("Postgres on Neon<br/>originals, issues, decisions, au
+           dit")]
+      119 -    gemini["Google Gemini"]                                   
+      120 -    tiles["OpenFreeMap tiles"]                                
+      121 
+      122 -    browser --> pages                                         
+      123 -    browser --> api                                           
+      122      browser --> tiles
+      123 +    browser --> pages                                         
+      124 +    browser --> reads                                         
+      125 +    browser --> writes                                        
+      126 +    writes --> access                                         
+      127      pages --> engine
+      126 -    pages --> db                                              
+      127 -    api --> engine                                            
+      128 -    api --> access                                            
+      129 -    access -->|writes| db                                     
+      130 -    api -->|reads| db                                         
+      131 -    api --> lookups                                           
+      132 -    engine --> lookups                                        
+     … +12 lines (ctrl+o to expand)
+  ⎿  (timeout 1m)
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Much clearer, and it matches the code. Committing and pushing, then checking
+  the page as visitors see it on GitHub.
+
+  Pushed to main, read 2 files (ctrl+o to expand)
+
+⏺ The previews render properly on GitHub. I haven't seen the top of the page or
+  the diagram there yet, so I'll look at those two.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+⏺ The front page looks good. The second capture came out blank because it was
+  taken before GitHub finished drawing, so I'm retrying the diagram with a real
+  wait.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ The new README is live at https://github.com/sabaneriddhi/veridex (commit
+  b30ad34). I viewed it on GitHub: the images load, the contents links work and
+  the diagram draws correctly.
+
+  What's new
+
+  - Opening: a clear value proposition, a CI status badge, and links to the live
+    app, your video and the decision log. The hackathon track line and wording
+    are gone.
+  - Product Preview: six real screenshots including the map at the top. Five
+    show the app running on my local copy with the sample data; the Ask Veridex
+    one is a real Gemini answer from the live site.
+  - Technology stack and a contents list for easy navigation.
+  - Architecture diagram: there wasn't one, so I drew it from the code.
+  - Kept: detailed architecture, security, testing, engineering decisions and
+    known limitations, now grouped by topic.
+
+  Claims I corrected
+
+  - Production migrations: the old steps couldn't work, because Vercel hides the
+    production database address from the command line. I tested the new steps
+    on a local database only, not on production.
+  - Gemini fallback: the second model is tried after almost any failure, not
+    only when the first is busy or out of quota. The README now lists the
+    exceptions too.
+  - Older imports: the assistant doesn't say when older imports are left out,
+    unlike the map and dashboard, so that's now listed as a limitation.
+
+  All 423 tests and CI pass. I found no secrets in the README, and production
+  data wasn't changed.
+
+  Before you submit
+
+  1. Linked documents: the decision log still mentions the 24-hour build window,
+     and both logs say "before submission". I left them alone because you only
+     asked about the README.
+  2. AI log: it ends with "The exported conversation will be linked here", which
+     still needs your link. Read the conversation for anything private before
+     sharing it.
+  3. GitHub description: the repository's About box has no description. You
+     could use: Property data intelligence platform that turns conflicting 
+     listing data into trusted, explainable records.
+
+  Would you like me to tidy the wording in those two logs? I'd keep the facts,
+  including how AI was used.
+
+✻ Cogitated for 6m 33s · done 6:45 PM
+
+※ recap: Veridex is being readied for your internship submission; its rewritten README is live at https://github.com/sabaneriddhi/veridex. Next, add your conversation link to docs/AI_LOG.md. Waiting on you: whether I should tidy hackathon-style wording in docs/DECISION_LOG.md and docs/AI_LOG.md.
