@@ -28,4 +28,4 @@ Each one was fixed and now has a test.
 
 ## Full history
 
-The exported conversation will be linked here.
+https://github.com/sabaneriddhi/veridex/tree/main/docs
