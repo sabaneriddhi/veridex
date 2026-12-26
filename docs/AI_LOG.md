@@ -28,4 +28,4 @@ Each one was fixed and now has a test.
 
 ## Full history
 
-https://github.com/sabaneriddhi/veridex/tree/main/docs
+https://github.com/sabaneriddhi/veridex/blob/main/docs/AI_History
